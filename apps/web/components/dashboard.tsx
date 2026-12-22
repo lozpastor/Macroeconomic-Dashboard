@@ -92,6 +92,7 @@ import { Flag } from "./flag";
 import { WorldMap } from "./world-map";
 import { CountryAnalysis, GlobalSpread } from "./supplementary-charts";
 import { Chart } from "./chart";
+import { observationSource } from "@/lib/gapfill";
 import { Comparison } from "./comparison";
 
 const LINE_COLORS = [
@@ -190,6 +191,7 @@ function CountryList({
               <span className="flex-1 truncate text-sm text-stone-700">{country.name}</span>
               <span className="font-serif text-sm tabular-nums text-stone-900">
                 {display(country)}
+                {observationSource(country,metric,period)&&<span className="block text-[10px] text-stone-500" title={observationSource(country,metric,period)?.name}>{observationSource(country,metric,period)?.name}</span>}
               </span>
             </button>
           </li>
@@ -439,7 +441,7 @@ function CountryTimeSeries({
       smooth: true,
       symbol: "circle",
       symbolSize: 3,
-      connectNulls: true,
+      connectNulls: metric !== "cpi" && metric !== "cpiCore",
       lineStyle: { width: 2 },
       itemStyle: { color: LINE_COLORS[index % LINE_COLORS.length] },
       emphasis: { focus: "series" as const },

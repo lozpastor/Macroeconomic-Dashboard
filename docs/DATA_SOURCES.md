@@ -43,3 +43,13 @@ The scheduled refresh also runs this automatically before validation and deploym
 | Goods by product | UN Comtrade | Actual published reference year only; goods are not the same universe as WDI goods and services. |
 
 The old synthetic monthly/quarterly trade projections are removed, rather than presented as current data. Annual WDI trade is used in their place; actual subannual series can be added when compatible source observations are available. Sources can fail independently without deleting existing supplemental records. IMF observations through the current year may be estimates; no future years are displayed. Compare mode offers either each country's latest observation or the newest period present for all selected countries.
+
+## Observed gaps in original CPI series
+
+The `observed-gaps.json` snapshot complements the existing `cpi` and `cpiCore` series in both the dashboard and comparison table. It only fills absent monthly observations; it does not replace valid primary observations, interpolate values or mix HICP with national CPI. Observation-level source links are displayed.
+
+- OECD national CPI, COICOP 2018, monthly YoY, total/excluding food and energy (DF_PRICES_C2018_ALL). This fixes the 2026 classification migration from COICOP 1999 for many countries.
+- Spanish national headline CPI: INE base 2025, published annual variation, series IPC290750 (table 76125). Spain's INE core inflation is not substituted because its definition excludes unprocessed foods and energy, rather than all food and energy.
+- BIS WS_LONG_CPI monthly national CPI, year-on-year % change, non-seasonally adjusted. BIS calculates rates using published national indices; small rounding differences may occur. Use only as a fallback.
+
+Priority within the supplement: INE (Spain headline) > OECD 2018 > BIS. Existing primary observations always remain intact. Independently download the latest supplement using `npm run fill:gaps` (also part of the daily ETL).

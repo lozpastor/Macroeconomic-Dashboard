@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { officialMetricDefs, type Continent, type Frequency, type MetricKey } from "./demo-data";
 import { assetPath } from "./asset-path";
+import { applyObservedGaps, type GapfillSnapshot } from "./gapfill";
 
 export type MetricSeries = Partial<Record<Frequency, Record<string, number>>>;
 
@@ -39,6 +40,7 @@ export type CountryRow = {
   trade: CountryTrade | null;
   official?: Record<string, Record<string, number>>;
   tradeAnnual?: Record<string, TradePeriodRec>;
+  observationSources?: Record<string,Record<string,{name:string;url:string}>>;
 };
 
 export type DataSource = { name: string; url: string; detail: string };
@@ -183,7 +185,11 @@ export function useDataset(): DatasetState {
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         return response.json();
       })
-      .then((data: Dataset) => {
+      .then(async (data: Dataset) => {
+        try {
+          const response=await fetch(assetPath("/data/observed-gaps.json"));
+          if(response.ok)applyObservedGaps(data,await response.json() as GapfillSnapshot);
+        } catch { /* The baseline dataset remains available if the source supplement fails. */ }
         for (const def of officialMetricDefs) {
           const periods = new Set(data.periods[def.freq]);
           for (const country of data.countries) {

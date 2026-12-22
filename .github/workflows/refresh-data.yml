@@ -49,12 +49,12 @@ jobs:
         run: npm run sync:pages-root
       - name: Commit refreshed dataset and static export
         run: |
-          if git diff --quiet -- apps/web/public/data/gdp-dataset.json index.html index.txt 404.html 404 _next data/gdp-dataset.json maps; then
+          if git diff --quiet -- apps/web/public/data/gdp-dataset.json apps/web/public/data/observed-gaps.json index.html index.txt 404.html 404 _next data/gdp-dataset.json data/observed-gaps.json maps; then
             echo "Dataset and static export unchanged; nothing to commit."
           else
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add apps/web/public/data/gdp-dataset.json index.html index.txt 404.html 404 _next data/gdp-dataset.json maps
+            git add apps/web/public/data/gdp-dataset.json apps/web/public/data/observed-gaps.json index.html index.txt 404.html 404 _next data/gdp-dataset.json data/observed-gaps.json maps
             git commit -m "chore(data): refresh macro dataset and static site"
             git push
           fi
