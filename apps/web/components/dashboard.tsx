@@ -5,7 +5,6 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type { EChartsOption } from "echarts";
 import {
   categories,
-  officialMetricDefs,
   continents,
   MAX_COMPARE,
   metricConfig,
@@ -93,7 +92,7 @@ import { WorldMap } from "./world-map";
 import { CountryAnalysis, GlobalSpread } from "./supplementary-charts";
 import { Chart } from "./chart";
 import { observationSource } from "@/lib/gapfill";
-import { tradeRecordAt } from "@/lib/official-backfill";
+import { goodsTradeSource, tradeRecordAt } from "@/lib/official-backfill";
 import { tradeCategoryAt } from "@/lib/comparison-trade";
 import { Comparison } from "./comparison";
 import { SourceInfo } from "./source-info";
@@ -194,7 +193,7 @@ function CountryList({
               <span className="flex-1 truncate text-sm text-stone-700">{country.name}</span>
               <span className="font-serif text-sm tabular-nums text-stone-900">
                 {display(country)}
-                {(() => { const src = observationSource(country, metric, period); return src && <SourceInfo {...src} label={tr.t("dataSources")} insideButton />; })()}
+                {(() => { const src = metric==="tradeBalance"&&period?country.tradeAnnualSources?.[period]??observationSource(country,metric,period):observationSource(country, metric, period); return src && <SourceInfo {...src} label={tr.t("dataSources")} insideButton />; })()}
               </span>
             </button>
           </li>
@@ -444,7 +443,7 @@ function CountryTimeSeries({
       smooth: true,
       symbol: "circle",
       symbolSize: 3,
-      connectNulls: metric !== "cpi" && metric !== "cpiCore",
+      connectNulls: false,
       lineStyle: { width: 2 },
       itemStyle: { color: LINE_COLORS[index % LINE_COLORS.length] },
       emphasis: { focus: "series" as const },
@@ -470,7 +469,17 @@ function CountryTimeSeries({
         borderWidth: 0,
         backgroundColor: "rgba(28,31,28,0.92)",
         textStyle: { color: "#f4f3ee", fontSize: 12 },
-        valueFormatter: (value) => (value == null ? "s/d" : formatValue(Number(value), metric))
+        renderMode:"richText",
+        formatter:(params:unknown)=>{
+          const entries=params as {seriesIndex:number;dataIndex:number;value:number|null}[];
+          const date=chartPeriods[entries[0]?.dataIndex];
+          if(!date)return "";
+          return [formatPeriod(date,freq),...entries.map(p=>{
+            const c=rows[p.seriesIndex],v=p.value;
+            const source=observationSource(c,metric,date);
+            return c.name+": "+(v==null?"s/d":formatValue(Number(v),metric)+(source?" · "+source.name:""));
+          })].join("\n");
+        }
       },
       legend: {
         bottom: 0,
@@ -826,7 +835,7 @@ function TradePanel({
 
   // Countries with trade data for the active period, restricted to the continent.
   const tradeCountries = useMemo(
-    () => countries.filter((c) => (!continent || c.continent === continent) && tradeRecAt(c, freq, period) != null),
+    () => countries.filter((c) => (!continent || c.continent === continent) && (tradeRecAt(c, freq, period) != null || (freq==="A"&&period&&tradeRecordAt(c,period)!=null))),
     [countries, continent, freq, period]
   );
 
@@ -841,7 +850,7 @@ function TradePanel({
     (focusedCountry && tradeCountries.find((c) => c.iso3 === focusedCountry)) ||
     selectedCountries[selectedCountries.length - 1] ||
     (selected.length === 0
-      ? [...tradeCountries].sort((a, b) => (tradeRecAt(b, freq, period)!.exports) - (tradeRecAt(a, freq, period)!.exports))[0]
+      ? [...tradeCountries].sort((a, b) => (tradeRecAt(b, freq, period)?.exports??0) - (tradeRecAt(a, freq, period)?.exports??0))[0]
       : null) ||
     null;
 
@@ -1017,7 +1026,7 @@ function TradePanel({
         </h2>
       </div>
 
-      <p className="mb-4 text-xs text-stone-500">{lang==="es"?"Totales: Banco Mundial (bienes y servicios). Categorías: UN Comtrade / Eurostat Comext (bienes, año publicado); conversión Comext con cambio medio anual BCE.":lang==="zh"?"总量：世界银行（商品和服务）；分类：UN Comtrade / Eurostat Comext（商品，仅发布年份）。":"Totals: World Bank (goods and services). Categories: UN Comtrade / Eurostat Comext (goods, published year); Comext uses ECB annual FX."}</p>
+      <p className="mb-4 text-xs text-stone-500">{lang==="es"?"Totales: Banco Mundial / BEA / Eurostat (bienes y servicios). Categorías: UN Comtrade / Eurostat Comext (bienes, año publicado); conversión Comext con cambio medio anual BCE.":lang==="zh"?"总量：世界银行 / BEA / Eurostat（商品和服务）；分类：UN Comtrade / Eurostat Comext（商品，仅发布年份）。":"Totals: World Bank / BEA / Eurostat (goods and services). Categories: UN Comtrade / Eurostat Comext (goods, published year); Comext uses ECB annual FX."}</p>
       {tradeCountries.length === 0 ? (
         <p className="py-8 text-center text-sm text-stone-400">{tr.t("noTradePeriod")}</p>
       ) : tradeCategory ? (
@@ -1047,7 +1056,7 @@ function TradePanel({
             <Chart option={multiBreakdownOption} height={Math.max(280, multiCatKeys.length * (selectedCountries.length * 16 + 16))} />
           )}
         </>
-      ) : target && targetRec ? (
+      ) : target ? (
         <>
           <div className="mb-4 flex flex-wrap items-center gap-4">
             <div className="flex items-center gap-2">
@@ -1055,14 +1064,14 @@ function TradePanel({
               <span className="font-serif text-lg font-medium text-stone-900">{target.name}</span>
               {periodLabel && <span className="text-xs text-stone-400">· {periodLabel}</span>}
             </div>
-            <div className="ml-auto flex gap-5 text-right">
+            {targetRec && <div className="ml-auto flex gap-5 text-right">
               <div>
                 <p className="text-[10px] uppercase tracking-wider text-stone-400">{tr.t("exports")}</p>
-                <p className="font-serif text-lg text-stone-900">{formatMoney(targetRec.exports * factor, baseCurrency)}</p>
+                <p className="font-serif text-lg text-stone-900">{formatMoney(targetRec.exports * factor, baseCurrency)} <SourceInfo {...(target.tradeAnnualSources?.[period??""]??{name:"World Bank WDI",url:"https://data.worldbank.org"})} label={tr.t("dataSources")}/></p>
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-wider text-stone-400">{tr.t("imports")}</p>
-                <p className="font-serif text-lg text-stone-900">{formatMoney(targetRec.imports * factor, baseCurrency)}</p>
+                <p className="font-serif text-lg text-stone-900">{formatMoney(targetRec.imports * factor, baseCurrency)} <SourceInfo {...(target.tradeAnnualSources?.[period??""]??{name:"World Bank WDI",url:"https://data.worldbank.org"})} label={tr.t("dataSources")}/></p>
               </div>
               <div>
                 <p className="text-[10px] uppercase tracking-wider text-stone-400">{tr.t("balanceShort")}</p>
@@ -1070,10 +1079,10 @@ function TradePanel({
                   {formatMoney((targetRec.exports - targetRec.imports) * factor, baseCurrency)}
                 </p>
               </div>
-            </div>
+            </div>}
           </div>
           <p className="mb-2 text-xs text-stone-400">
-            {tr.t("byProductCategory", { flow: flowWord })}
+            {tr.t("byProductCategory", { flow: flowWord })} {period&&breakdown.length>0&&<SourceInfo {...goodsTradeSource(target,period)} label={tr.t("dataSources")}/>}
           </p>
           {breakdown.length ? <Chart option={horizontalBars(breakdown.map((r) => ({ name: r.label, value: r.value })))} height={Math.max(220, breakdown.length * 30)} /> : <p className="py-4 text-sm text-stone-500">{noData(lang)}</p>}
           {evoOption && (
@@ -1263,8 +1272,12 @@ export function Dashboard() {
   // Trade uses its own period catalogue (annual/quarterly/monthly), independent
   // from the generic dataset periods, since trade has its own coverage.
   const activePeriods = isTrade ? data?.tradePeriods?.[frequency] ?? [] : metricPeriods;
+  const tradeDefault = isTrade ? [...activePeriods].reverse().find(p => {
+    const relevant = selected.length ? countries.filter(c=>selected.includes(c.iso3)) : countries;
+    return relevant.filter(c=>tradeRecAt(c,frequency,p)!=null).length >= Math.max(1,Math.ceil(relevant.length*(selected.length?1:0.5)));
+  }) ?? activePeriods.at(-1) ?? null : null;
   const effectivePeriod = isTrade
-    ? (period && activePeriods.includes(period) ? period : activePeriods.at(-1) ?? null)
+    ? (period && activePeriods.includes(period) ? period : tradeDefault)
     : (period && metricPeriods.includes(period) ? period : defaultPeriod) ?? null;
 
   // Single resolver used across list / map / KPIs so everything stays in sync
@@ -1437,7 +1450,6 @@ export function Dashboard() {
       </header>
 
       <div className="mx-auto max-w-[1500px] px-6 py-6">
-        {officialMetricDefs.some(d=>d.key===metric) && <p className="mb-4 rounded border border-stone-200 bg-white px-4 py-2 text-sm text-stone-600">{metric.startsWith("imf") ? (lang==="es"?"FMI (WEO): serie anual; puede incluir estimaciones y previsiones. No equivale necesariamente a las series del Banco Mundial.":lang==="zh"?"IMF WEO：年度数据可能包含估计和预测，与世界银行数据口径可能不同。":"IMF WEO: annual series, may include estimates and forecasts. Not necessarily equivalent to World Bank series.") : (lang==="es"?"Eurostat: serie armonizada independiente de la OCDE.":lang==="zh"?"Eurostat：独立于OECD的协调数据。":"Eurostat: harmonised series, separate from OECD.")}</p>}
         {view === "fx" ? (
           <FxView global={data.global} />
         ) : view === "indices" ? (

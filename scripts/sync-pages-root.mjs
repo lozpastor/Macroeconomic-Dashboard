@@ -29,4 +29,8 @@ await copyFile(resolve(out, "data/observed-gaps.json"), resolve(root, "data/obse
 await copyFile(resolve(out, "data/official-backfill.json"), resolve(root, "data/official-backfill.json"));
 await copyFile(resolve(out, "data/trade-history.json"), resolve(root, "data/trade-history.json"));
 
+await copyFile(resolve(out, "data/us-official.json"), resolve(root, "data/us-official.json"));
+
+await copyFile(resolve(out, "data/weo-observed.json"), resolve(root, "data/weo-observed.json"));
+
 console.log("Synced static GitHub Pages export to repository root.");
