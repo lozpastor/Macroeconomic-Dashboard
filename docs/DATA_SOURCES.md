@@ -53,3 +53,9 @@ The `observed-gaps.json` snapshot complements the existing `cpi` and `cpiCore` s
 - BIS WS_LONG_CPI monthly national CPI, year-on-year % change, non-seasonally adjusted. BIS calculates rates using published national indices; small rounding differences may occur. Use only as a fallback.
 
 Priority within the supplement: INE (Spain headline) > OECD 2018 > BIS. Existing primary observations always remain intact. Independently download the latest supplement using `npm run fill:gaps` (also part of the daily ETL).
+
+## Comparison presentation
+
+The information icon links to the source of each observation (including the CPI gap-fill provenance). In the comparison table, bars share the same zero-based scale within each row, and colours identify countries, not performance. The history view preserves missing calendar periods instead of interpolating them. Converted monetary amounts use the currently selected exchange rate, not historical exchange rates.
+
+The Spain flag icon uses a 300×200 rasterization of [Flag of Spain.svg](https://commons.wikimedia.org/wiki/File:Flag_of_Spain.svg) (public-domain national flag; detailed coat of arms), replacing the simplified icon in the flag library.
