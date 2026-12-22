@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addCountry, compareObservations, comparisonBar, historicalPeriods } from "./comparison";
+import { addCountry, compareObservations, comparisonBar, historicalPeriods, comparisonSignColor, comparisonMagnitudeColor } from "./comparison";
 describe("country comparison",()=>{
  it("limits manual selection and rejects duplicates",()=>{
   expect(addCountry(["ESP"],"ESP")).toEqual(["ESP"]);
@@ -30,3 +30,20 @@ describe("visual comparison",()=>{
   expect(historicalPeriods([{"2026-12-18":0,"2026-12-21":1,"2026-12-22":NaN}],"D")).toEqual(["2026-12-18","2026-12-21"]);
  });
 });
+
+ it("uses sign colours, including neutral zero and all-negative bars",()=>{
+  expect(comparisonSignColor(10)).toBe("#28725d");
+  expect(comparisonSignColor(-0.2)).toBe("#b74444");
+  expect(comparisonSignColor(0)).toBe("#78716c");
+  expect(comparisonBar([-5,-2],-2)).toEqual({left:60,width:40,zero:100});
+  expect(comparisonBar([2,5],2)).toEqual({left:0,width:40,zero:0});
+ });
+
+ it("uses a shared magnitude gradient and preserves neutral zero",()=>{
+  const values=[-10,-2,0,2,10,null];
+  expect(comparisonMagnitudeColor(values,10)).toBe("#156141");
+  expect(comparisonMagnitudeColor(values,-10)).toBe("#9f232a");
+  expect(comparisonMagnitudeColor(values,2)).not.toBe(comparisonMagnitudeColor(values,10));
+  expect(comparisonMagnitudeColor(values,-2)).not.toBe(comparisonMagnitudeColor(values,-10));
+  expect(comparisonMagnitudeColor(values,0)).toBe("#78716c");
+ });

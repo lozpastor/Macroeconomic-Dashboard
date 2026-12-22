@@ -16,7 +16,7 @@ export function comparisonBar(values: (number | null)[], value: number) {
   const min = Math.min(0, ...valid), max = Math.max(0, ...valid);
   const span = max - min;
   if (!span) return { left: 0, width: 0, zero: 0 };
-  return { left: (Math.min(0, value) - min) / span * 100, width: Math.abs(value) / span * 100, zero: -min / span * 100 };
+  return { left: (Math.min(0, value) - min) / span * 100, width: Math.abs(value) / span * 100, zero: min === 0 ? 0 : -min / span * 100 };
 }
 
 /** The calendar is independent of which countries reported an observation. */
@@ -34,4 +34,22 @@ export function historicalPeriods(series: Record<string, number>[], freq: "A"|"Q
 
 export function countryDisplayName(country: {iso2:string;name:string}, lang: string) {
   try { return new Intl.DisplayNames([lang], {type:"region",fallback:"none"}).of(country.iso2) ?? country.name; } catch { return country.name; }
+}
+
+/** Sign only, never an assessment of the health of the economy. */
+export function comparisonSignColor(value:number) {
+  return value>0?"#28725d":value<0?"#b74444":"#78716c";
+}
+
+export const countryColors=["#28725d","#345ca5","#bd762d","#8955a8","#b74e65"];
+
+/** Sequential sign palettes on a shared absolute-magnitude scale for each row.
+ * Text retains the stronger sign colour for contrast; fills carry intensity. */
+export function comparisonMagnitudeColor(values:(number|null)[],value:number){
+  if(value===0)return comparisonSignColor(0);
+  const max=Math.max(0,...values.filter((v):v is number=>v!==null&&Number.isFinite(v)).map(Math.abs));
+  const strength=max>0?Math.min(1,Math.abs(value)/max):0;
+  const light=value>0?[161,210,177]:[238,178,175];
+  const dark=value>0?[21,97,65]:[159,35,42];
+  return "#"+light.map((v,i)=>Math.round(v+(dark[i]-v)*strength).toString(16).padStart(2,"0")).join("");
 }
