@@ -68,7 +68,7 @@ async function trade(){
   }
   console.log("WDI trade",dataset.countries.filter(c=>Object.keys(c.tradeAnnual??{}).length).length);
 }
-const tasks=[...definitions.map(([key,code])=>imf(key,code)),eurostat("euroUnemployment","une_rt_m?lang=en&freq=M&unit=PC_ACT&sex=T&age=TOTAL&s_adj=SA&sinceTimePeriod=2005-01"),eurostat("euroHicp","prc_hicp_minr?lang=en&freq=M&unit=RCH_A&coicop18=TOTAL&sinceTimePeriod=2005-01"),trade()];
+const tasks=[eurostat("euroUnemployment","une_rt_m?lang=en&freq=M&unit=PC_ACT&sex=T&age=TOTAL&s_adj=SA&sinceTimePeriod=2005-01"),eurostat("euroHicp","prc_hicp_minr?lang=en&freq=M&unit=RCH_A&coicop18=TOTAL&sinceTimePeriod=2005-01"),trade()];
 const results=await Promise.allSettled(tasks);
 results.forEach((r,i)=>{if(r.status==="rejected")console.warn("Official supplement failed",i,r.reason.message)});
 if(results.every(r=>r.status==="rejected") && !dataset.countries.some(c=>c.tradeAnnual && Object.keys(c.tradeAnnual).length)) throw Error("All official sources failed and no previous WDI trade exists");

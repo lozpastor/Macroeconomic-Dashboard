@@ -166,7 +166,7 @@ export const categories: CategoryConfig[] = [
         label: "IPC General",
         desc: "Inflacion general: variacion interanual del nivel de precios al consumo. Objetivo habitual de los bancos centrales: ~2%.",
         metrics: [
-          { key: "cpi", short: "IPC", label: "IPC general (var. interanual)", unit: "%", decimals: 1, kind: "growth", freqs: ["M"], scope: "country" }
+          { key: "cpi", short: "IPC", label: "IPC general (var. interanual)", unit: "%", decimals: 1, kind: "growth", freqs: ["M","A"], scope: "country" }
         ]
       },
       {
@@ -305,24 +305,6 @@ export const categories: CategoryConfig[] = [
     ]
   }
 ];
-
-// Supplemental series are displayed separately: no splicing different methodologies.
-export const officialMetricDefs = [
-  { category:"growth", key:"imfGrowth", freq:"A", source:"IMF WEO", label:"PIB real · FMI" },
-  { category:"inflation", key:"imfInflation", freq:"A", source:"IMF WEO", label:"Inflación anual · FMI" },
-  { category:"inflation", key:"euroHicp", freq:"M", source:"Eurostat", label:"IPCA armonizado · Eurostat" },
-  { category:"labour", key:"euroUnemployment", freq:"M", source:"Eurostat", label:"Desempleo 15–74 · Eurostat" },
-  { category:"fiscal", key:"wbCentralDebt", freq:"A", source:"World Bank WDI", label:"Deuda gobierno central · Banco Mundial" },
-  { category:"fiscal", key:"wbCashBalance", freq:"A", source:"World Bank WDI", label:"Saldo de caja · Banco Mundial" },
-  { category:"labour", key:"gemUnemployment", freq:"M", source:"World Bank GEM", label:"Desempleo nacional · Banco Mundial" },
-  { category:"fiscal", key:"imfDebt", freq:"A", source:"IMF WEO", label:"Deuda gobierno general · FMI" },
-  { category:"fiscal", key:"imfBalance", freq:"A", source:"IMF WEO", label:"Saldo gobierno general · FMI" }
-] as const;
-for (const def of officialMetricDefs) {
-  categories.find(c=>c.key===def.category)?.tabs.push({
-    key:def.key, label:def.label, metrics:[{key:def.key,short:def.label,label:def.label,unit:"%",decimals:1,kind:"rate",freqs:[def.freq],scope:"country"}]
-  });
-}
 
 // Flatten helpers
 const allTabs = categories.flatMap((c) => c.tabs);

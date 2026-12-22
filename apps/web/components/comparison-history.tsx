@@ -19,13 +19,14 @@ export type ComparisonGroup={key:string;label:string;rows:ComparisonRow[]};
 export { countryColors } from "@/lib/comparison";
 export function rowSource(row:ComparisonRow,country:CountryRow,period:string){
  const key=row.key.endsWith(row.freq)?row.key.slice(0,-1):row.key;
+ if(isAnnualTradeMetric(row.key)&&country.tradeAnnualSources?.[period])return country.tradeAnnualSources[period];
  if(row.source.includes("Comtrade"))return goodsTradeSource(country,period);
  return observationSource(country,key,period)??{name:row.source,url:row.url};
 }
 const words={
- es:{title:"Evolución histórica",metric:"Indicador",from:"Desde",to:"Hasta",all:"Todo el periodo",five:"5 años",ten:"10 años",empty:"No hay observaciones para este intervalo.",missing:"Sin datos",note:"Las líneas conservan los huecos sin datos. Las series del FMI pueden incluir estimaciones y previsiones; los importes convertidos usan el tipo de cambio actual.",source:"Fuente",line:"Líneas",bars:"Barras"},
- en:{title:"Historical evolution",metric:"Indicator",from:"From",to:"To",all:"Full period",five:"5 years",ten:"10 years",empty:"No observations for this range.",missing:"No data",note:"Lines retain missing observations as gaps. IMF series may include estimates and forecasts; converted amounts use the current exchange rate.",source:"Source",line:"Lines",bars:"Bars"},
- zh:{title:"历史趋势",metric:"指标",from:"起始",to:"结束",all:"全部期间",five:"5年",ten:"10年",empty:"该期间没有数据。",missing:"无数据",note:"缺失数据保留为空白。IMF 数据可能包含估计和预测；金额按当前汇率换算。",source:"来源",line:"折线",bars:"柱状"}
+ es:{title:"Evolución histórica",metric:"Indicador",from:"Desde",to:"Hasta",all:"Todo el periodo",five:"5 años",ten:"10 años",empty:"No hay observaciones para este intervalo.",missing:"Sin datos",note:"Las líneas conservan los huecos sin datos. Los importes convertidos usan el tipo de cambio actual.",source:"Fuente",line:"Líneas",bars:"Barras"},
+ en:{title:"Historical evolution",metric:"Indicator",from:"From",to:"To",all:"Full period",five:"5 years",ten:"10 years",empty:"No observations for this range.",missing:"No data",note:"Lines retain missing observations as gaps. Converted amounts use the current exchange rate.",source:"Source",line:"Lines",bars:"Bars"},
+ zh:{title:"历史趋势",metric:"指标",from:"起始",to:"结束",all:"全部期间",five:"5年",ten:"10年",empty:"该期间没有数据。",missing:"无数据",note:"缺失数据保留为空白。金额按当前汇率换算。",source:"来源",line:"折线",bars:"柱状"}
 };
 export function ComparisonHistory({groups,countries,lang,metric,setMetric,global,baseCurrency}:{groups:ComparisonGroup[];countries:CountryRow[];lang:Lang;metric:string;setMetric:(s:string)=>void;global:GlobalIndicators;baseCurrency:string}){
  const t=words[lang], [bounds,setBounds]=useState<{key:string;from:string;to:string}|null>(null);

@@ -7,7 +7,10 @@ const dir=new URL("../apps/web/public/data/",import.meta.url),file=new URL("trad
 const data=JSON.parse(await readFile(new URL("gdp-dataset.json",dir),"utf8"));
 let snap={updatedAt:"",records:{},cursor:0};
 try{snap=JSON.parse(await readFile(file,"utf8"))}catch{}
-const cache=process.env.MACRO_SOURCE_CACHE;const key=process.env.COMTRADE_API_KEY;
+const cache=process.env.MACRO_SOURCE_CACHE;
+const usaCache=process.env.USA_TRADE_CACHE;
+const extraCache=process.env.EXTRA_TRADE_CACHE;
+const beaCache=process.env.USA_BEA_CACHE;const key=process.env.COMTRADE_API_KEY;
 const maxYear=new Date().getUTCFullYear()-1, countries=new Map(data.countries.map(c=>[c.iso3,c]));
 const by2=new Map(data.countries.map(c=>[c.iso2,c.iso3]));by2.set("EL","GRC");by2.set("UK","GBR");
 const range=(a,b)=>Array.from({length:b-a+1},(_,i)=>a+i);
@@ -57,9 +60,10 @@ function parseEuro(d,fx){
 }
 const fxUrl="https://data-api.ecb.europa.eu/service/data/EXR/A.USD.EUR.SP00.A?startPeriod=2005&format=csvdata";
 function fxParse(csv){const [h,...rows]=csv.trim().split(/\r?\n/),cols=h.split(","),p=cols.indexOf("TIME_PERIOD"),v=cols.indexOf("OBS_VALUE");return Object.fromEntries(rows.map(r=>r.split(",")).filter(r=>r[p]&&Number(r[v])>0).map(r=>[r[p],Number(r[v])]));}
-const reporters=cache?JSON.parse(await readFile(join(cache,"comreporters.json"),"utf8")):await request("https://comtradeapi.un.org/files/v1/app/reference/Reporters.json").then(r=>r.json()).catch(()=>({results:[]}));
+const reporters=usaCache?{results:[]}:cache?JSON.parse(await readFile(join(cache,"comreporters.json"),"utf8")):await request("https://comtradeapi.un.org/files/v1/app/reference/Reporters.json").then(r=>r.json()).catch(()=>({results:[]}));
 const map=new Map(reporters.results.filter(r=>r.reporterCodeIsoAlpha3&&!r.isGroup&&!r.entryExpiredDate).map(r=>[r.reporterCodeIsoAlpha3,r.reporterCode]));
 try{
+ if(!usaCache){
  const fx=fxParse(cache?await readFile(join(cache,"fxannual.json"),"utf8"):await request(fxUrl).then(r=>r.text()));
  if(cache){
    for(const name of (await readdir(cache)).filter(n=>n.startsWith("eu_trade_")&&n.endsWith(".json")))parseEuro(JSON.parse(await readFile(join(cache,name),"utf8")),fx);
@@ -73,8 +77,60 @@ try{
     try{parseEuro(await request(query).then(r=>r.json()),fx)}catch(e){console.warn("Comext batch",e.message)}
    }
  }
+ }
 }catch(e){console.warn("Comext unavailable",e.message)}
-if(cache){
+// BEA national accounts via FRED: annual goods AND services, nominal USD.
+async function beaSeries(id){
+ const csv=beaCache?await readFile(join(beaCache,id+".csv"),"utf8"):await request("https://fred.stlouisfed.org/graph/fredgraph.csv?id="+id).then(r=>r.text());
+ const [header,...lines]=csv.trim().split(/\r?\n/);
+ if(header!=="observation_date,"+id&&header!=="DATE,"+id)throw Error("Invalid FRED response "+id);
+ return Object.fromEntries(lines.map(l=>l.split(",")).filter(([p,v])=>/^\d{4}-01-01$/.test(p)&&v&&Number.isFinite(Number(v))).map(([p,v])=>[p.slice(0,4),Number(v)*1e9]));
+}
+try{
+ const [e,i,g]=await Promise.all(["EXPGSA","IMPGSA","GDPA"].map(beaSeries));
+ const h=((snap.totals??={}).USA??={});
+ for(const [p,ex] of Object.entries(e)){
+  if(Number(p)<2005||Number(p)>maxYear||!Number.isFinite(i[p])||!(g[p]>0))continue;
+  h[p]={exports:ex,imports:i[p],expShare:100*ex/g[p],impShare:100*i[p]/g[p],balShare:100*(ex-i[p])/g[p]};
+ }
+ console.log("BEA US annual trade",Object.keys(h).length);
+}catch(e){console.warn("BEA US trade unavailable",e.message)}
+// Eurostat national accounts: compatible goods AND services, not Comext goods.
+try{
+ const totalsUrl="https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp?lang=en&freq=A&unit=CP_MEUR&na_item=P6&na_item=P7&na_item=B1GQ&sinceTimePeriod=2005";
+ const [d,fx]=await Promise.all([
+  process.env.EU_TRADE_TOTALS_CACHE?readFile(process.env.EU_TRADE_TOTALS_CACHE,"utf8").then(JSON.parse):request(totalsUrl).then(r=>r.json()),
+  process.env.EU_FX_CACHE?readFile(process.env.EU_FX_CACHE,"utf8").then(fxParse):request(fxUrl).then(r=>r.text()).then(fxParse)
+ ]);
+ if(!d.value||!d.id)throw Error("Invalid Eurostat national accounts");
+ const dims=d.id.map(k=>Object.entries(d.dimension[k].category.index).sort((a,b)=>a[1]-b[1]).map(([code])=>code));
+ const grouped={};
+ for(const [idx,v] of Object.entries(d.value)){
+  let n=Number(idx),coords=[];for(let i=d.size.length-1;i>=0;i--){coords[i]=n%d.size[i];n=Math.floor(n/d.size[i]);}
+  const get=k=>dims[d.id.indexOf(k)]?.[coords[d.id.indexOf(k)]];
+  const iso=by2.get(get("geo")),year=get("time"),item=get("na_item");
+  if(!iso||iso==="USA"||year<2005||year>maxYear||!fx[year]||!Number.isFinite(v))continue;
+  ((grouped[iso]??={})[year]??={})[item]=v;
+ }
+ let count=0;
+ for(const [iso,h] of Object.entries(grouped))for(const [year,v] of Object.entries(h)){
+  if(!(v.B1GQ>0)||!Number.isFinite(v.P6)||!Number.isFinite(v.P7))continue;
+  ((snap.totals??={})[iso]??={})[year]={exports:Math.round(v.P6*1e6*fx[year]),imports:Math.round(v.P7*1e6*fx[year]),expShare:100*v.P6/v.B1GQ,impShare:100*v.P7/v.B1GQ,balShare:100*(v.P6-v.P7)/v.B1GQ};count++;
+ }
+ console.log("Eurostat annual trade observations",count);
+}catch(e){console.warn("Eurostat annual trade unavailable",e.message)}
+if(usaCache){
+ for(const f of (await readdir(usaCache)).filter(f=>/^USA-\d{4}\.json$/.test(f))){
+  const y=Number(f.slice(4,8));parseComtrade("USA",y,842,JSON.parse(await readFile(join(usaCache,f),"utf8")));
+ }
+ if(extraCache){
+  for(const f of (await readdir(extraCache)).filter(f=>/^[A-Z]{3}-\d{4}\.json$/.test(f))){
+   const [iso,year]=f.replace(".json","").split("-"),d=JSON.parse(await readFile(join(extraCache,f),"utf8"));
+   const code={CHN:156,JPN:392,GBR:826,CAN:124,MEX:484,IND:699,BRA:76,AUS:36,KOR:410}[iso];
+   if(code)parseComtrade(iso,Number(year),code,d);
+  }
+ }
+}else if(cache){
  for(const f of await readdir(join(cache,"trade"))){
   const [iso,year]=f.replace(".json","").split("-");
   try{parseComtrade(iso,Number(year),map.get(iso),JSON.parse(await readFile(join(cache,"trade",f),"utf8")))}catch{}
@@ -85,19 +141,25 @@ if(cache){
  // revisited when the queue cycles. A registered free key increases the budget.
  const tasks=[];for(let year=maxYear;year>=2005;year--)for(const c of data.countries)if(map.has(c.iso3))tasks.push([c.iso3,year,map.get(c.iso3)]);
  const budget=Math.min(Number(process.env.COMTRADE_REQUEST_BUDGET)||(key?350:25),key?450:50);
- let attempts=0,scanned=0;
- while(tasks.length&&scanned<tasks.length&&attempts<budget){
-  const pos=(snap.cursor??0)%tasks.length,[iso,year,code]=tasks[pos];scanned++;
-  const r=snap.records[iso]?.[year];
-  if(r?.exports&&r?.imports&&r.source==="UN Comtrade"){snap.cursor=pos+1;continue;}
-  const legacy=countries.get(iso)?.trade;
-  if(legacy?.year===year&&Object.keys(legacy.exports?.categories??{}).length&&Object.keys(legacy.imports?.categories??{}).length){snap.cursor=pos+1;continue;}
+ let attempts=0,scanned=0,limited=false;
+ async function fetchYear(iso,year,code){
   const endpoint=key?"https://comtradeapi.un.org/data/v1/get/C/A/HS":"https://comtradeapi.un.org/public/v1/preview/C/A/HS";
   const url=endpoint+"?reporterCode="+code+"&period="+year+"&flowCode=X,M&cmdCode=AG2&partnerCode=0&partner2Code=0&motCode=0&customsCode=C00&maxRecords=500";
   attempts++;
-  try{parseComtrade(iso,year,code,await request(url,key?{"Ocp-Apim-Subscription-Key":key}:{}).then(r=>r.json()));snap.cursor=pos+1;}
-  catch(e){console.warn(iso,year,e.message);if(e.status===429)break;snap.cursor=pos+1;}
+  try{parseComtrade(iso,year,code,await request(url,key?{"Ocp-Apim-Subscription-Key":key}:{}).then(r=>r.json()));}
+  catch(e){console.warn(iso,year,e.message);if(e.status===429)limited=true;}
   await new Promise(r=>setTimeout(r,key?300:1500));
+ }
+ // Always check latest US releases/revisions, then fill its older gaps first.
+ const usYears=[maxYear,maxYear-1,...range(2005,maxYear-2).reverse().filter(y=>!snap.records.USA?.[y]?.exports||!snap.records.USA?.[y]?.imports)];
+ for(const year of usYears){if(limited||attempts>=Math.max(1,Math.floor(budget/2)))break;await fetchYear("USA",year,842);}
+ while(!limited&&tasks.length&&scanned<tasks.length&&attempts<budget){
+  const pos=(snap.cursor??0)%tasks.length,[iso,year,code]=tasks[pos];scanned++;
+  const r=snap.records[iso]?.[year];
+  // Recent records are revisited on each complete round, so revisions are picked up.
+  if(iso==="USA"||year<maxYear-1&&r?.exports&&r?.imports&&r.source==="UN Comtrade"){snap.cursor=pos+1;continue;}
+  await fetchYear(iso,year,code);
+  if(!limited)snap.cursor=pos+1;
  }
  console.log("Comtrade requests",attempts,"cursor",snap.cursor);
 }

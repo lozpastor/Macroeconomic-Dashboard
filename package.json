@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "fetch:data": "node scripts/fetch-gdp-data.mjs",
-    "postfetch:data": "npm run enrich:data && npm run fill:gaps && npm run backfill:official && npm run backfill:trade && node scripts/patch-trade-freq.mjs && npm run audit:coverage",
+    "postfetch:data": "npm run enrich:data && npm run fill:gaps && npm run backfill:official && npm run backfill:trade && node scripts/backfill-us-official.mjs && python3 scripts/backfill-weo.py && node scripts/patch-trade-freq.mjs && npm run audit:coverage",
     "validate:data": "node scripts/validate-dataset.mjs",
     "sync:pages-root": "node scripts/sync-pages-root.mjs",
     "dev:web": "npm --workspace apps/web run dev",
