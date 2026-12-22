@@ -33,7 +33,7 @@ export type MetricKey =
   | "fedRate" | "ecbRate" | "bondYield" | "riskPremium"
   | "exchangeRate" | "tradeBalance" | "indices"
   | "publicDebt" | "deficit" | "countryRisk"
-  | "imfGrowth" | "imfInflation" | "imfDebt" | "imfBalance" | "euroHicp" | "euroUnemployment";
+  | "imfGrowth" | "imfInflation" | "imfDebt" | "imfBalance" | "euroHicp" | "euroUnemployment" | "wbCentralDebt" | "wbCashBalance" | "gemUnemployment";
 
 export type MetricScope = "country" | "global" | "globalMulti";
 
@@ -283,7 +283,7 @@ export const categories: CategoryConfig[] = [
         label: "Deuda publica",
         desc: "Deuda del conjunto de las administraciones publicas en % del PIB. Mide el endeudamiento del Estado.",
         metrics: [
-          { key: "publicDebt", short: "Deuda", label: "Deuda publica (% del PIB)", unit: "%", decimals: 1, kind: "level", freqs: ["A"], scope: "country" }
+          { key: "publicDebt", short: "Deuda", label: "Deuda publica (% del PIB)", unit: "%", decimals: 1, kind: "level", freqs: ["A","Q"], scope: "country" }
         ]
       },
       {
@@ -312,6 +312,9 @@ export const officialMetricDefs = [
   { category:"inflation", key:"imfInflation", freq:"A", source:"IMF WEO", label:"Inflación anual · FMI" },
   { category:"inflation", key:"euroHicp", freq:"M", source:"Eurostat", label:"IPCA armonizado · Eurostat" },
   { category:"labour", key:"euroUnemployment", freq:"M", source:"Eurostat", label:"Desempleo 15–74 · Eurostat" },
+  { category:"fiscal", key:"wbCentralDebt", freq:"A", source:"World Bank WDI", label:"Deuda gobierno central · Banco Mundial" },
+  { category:"fiscal", key:"wbCashBalance", freq:"A", source:"World Bank WDI", label:"Saldo de caja · Banco Mundial" },
+  { category:"labour", key:"gemUnemployment", freq:"M", source:"World Bank GEM", label:"Desempleo nacional · Banco Mundial" },
   { category:"fiscal", key:"imfDebt", freq:"A", source:"IMF WEO", label:"Deuda gobierno general · FMI" },
   { category:"fiscal", key:"imfBalance", freq:"A", source:"IMF WEO", label:"Saldo gobierno general · FMI" }
 ] as const;

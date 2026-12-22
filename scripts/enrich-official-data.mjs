@@ -25,7 +25,7 @@ async function imf(key, code) {
   const data = (await get(`https://www.imf.org/external/datamapper/api/v1/${code}`)).values?.[code];
   if(!data || !Object.keys(data).length)throw Error("Empty IMF data "+code);
   for(const c of dataset.countries){
-    const history=Object.fromEntries(Object.entries(data[c.iso3]??{}).filter(([p,v])=>Number(p)>=2020&&Number(p)<=year&&Number.isFinite(v)));
+    const history=Object.fromEntries(Object.entries(data[c.iso3]??{}).filter(([p,v])=>Number(p)>=2005&&Number(p)<=year&&Number.isFinite(v)));
     merge(c,key,history);
   }
   console.log(key, dataset.countries.filter(c=>c.official?.[key]).length);
@@ -68,7 +68,7 @@ async function trade(){
   }
   console.log("WDI trade",dataset.countries.filter(c=>Object.keys(c.tradeAnnual??{}).length).length);
 }
-const tasks=[...definitions.map(([key,code])=>imf(key,code)),eurostat("euroUnemployment","une_rt_m?lang=en&freq=M&unit=PC_ACT&sex=T&age=TOTAL&s_adj=SA&sinceTimePeriod=2020-01"),eurostat("euroHicp","prc_hicp_minr?lang=en&freq=M&unit=RCH_A&coicop18=TOTAL&sinceTimePeriod=2020-01"),trade()];
+const tasks=[...definitions.map(([key,code])=>imf(key,code)),eurostat("euroUnemployment","une_rt_m?lang=en&freq=M&unit=PC_ACT&sex=T&age=TOTAL&s_adj=SA&sinceTimePeriod=2005-01"),eurostat("euroHicp","prc_hicp_minr?lang=en&freq=M&unit=RCH_A&coicop18=TOTAL&sinceTimePeriod=2005-01"),trade()];
 const results=await Promise.allSettled(tasks);
 results.forEach((r,i)=>{if(r.status==="rejected")console.warn("Official supplement failed",i,r.reason.message)});
 if(results.every(r=>r.status==="rejected") && !dataset.countries.some(c=>c.tradeAnnual && Object.keys(c.tradeAnnual).length)) throw Error("All official sources failed and no previous WDI trade exists");

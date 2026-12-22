@@ -26,4 +26,7 @@ await copyDir(resolve(out, "flags"), resolve(root, "flags"));
 await copyFile(resolve(out, "data/gdp-dataset.json"), resolve(root, "data/gdp-dataset.json"));
 await copyFile(resolve(out, "data/observed-gaps.json"), resolve(root, "data/observed-gaps.json"));
 
+await copyFile(resolve(out, "data/official-backfill.json"), resolve(root, "data/official-backfill.json"));
+await copyFile(resolve(out, "data/trade-history.json"), resolve(root, "data/trade-history.json"));
+
 console.log("Synced static GitHub Pages export to repository root.");

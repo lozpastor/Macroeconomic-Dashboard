@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { officialMetricDefs, type Continent, type Frequency, type MetricKey } from "./demo-data";
 import { assetPath } from "./asset-path";
 import { applyObservedGaps, type GapfillSnapshot } from "./gapfill";
+import { applyOfficialBackfill,applyTradeHistory,type BackfillSnapshot,type TradeHistorySnapshot,type GoodsTradeRecord } from "./official-backfill";
 
 export type MetricSeries = Partial<Record<Frequency, Record<string, number>>>;
 
@@ -38,6 +39,7 @@ export type CountryRow = {
   currency: string | null;
   series: Partial<Record<MetricKey, MetricSeries>>;
   trade: CountryTrade | null;
+  tradeHistory?: Record<string,GoodsTradeRecord>;
   official?: Record<string, Record<string, number>>;
   tradeAnnual?: Record<string, TradePeriodRec>;
   observationSources?: Record<string,Record<string,{name:string;url:string}>>;
@@ -190,6 +192,11 @@ export function useDataset(): DatasetState {
           const response=await fetch(assetPath("/data/observed-gaps.json"));
           if(response.ok)applyObservedGaps(data,await response.json() as GapfillSnapshot);
         } catch { /* The baseline dataset remains available if the source supplement fails. */ }
+        let supplement:BackfillSnapshot|undefined;
+        try { const r=await fetch(assetPath("/data/official-backfill.json"));if(r.ok)supplement=await r.json(); } catch {}
+        applyOfficialBackfill(data,supplement);
+        for (const s of data.sources) if(s.name==="World Bank (WDI)")s.detail="PIB, PIB per cápita, deuda gobierno central, saldo de caja, balanza comercial.";
+        try { const r=await fetch(assetPath("/data/trade-history.json"));if(r.ok)applyTradeHistory(data,await r.json() as TradeHistorySnapshot); } catch {}
         for (const def of officialMetricDefs) {
           const periods = new Set(data.periods[def.freq]);
           for (const country of data.countries) {
