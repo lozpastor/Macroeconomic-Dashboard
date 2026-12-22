@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type { EChartsOption } from "echarts";
 import {
   categories,
+  officialMetricDefs,
   continents,
   MAX_COMPARE,
   metricConfig,
@@ -1435,6 +1436,7 @@ export function Dashboard() {
       </header>
 
       <div className="mx-auto max-w-[1500px] px-6 py-6">
+        {officialMetricDefs.some(d=>d.key===metric) && <p className="mb-4 rounded border border-stone-200 bg-white px-4 py-2 text-sm text-stone-600">{metric.startsWith("imf") ? (lang==="es"?"FMI (WEO): serie anual; puede incluir estimaciones y previsiones. No equivale necesariamente a las series del Banco Mundial.":lang==="zh"?"IMF WEO：年度数据可能包含估计和预测，与世界银行数据口径可能不同。":"IMF WEO: annual series, may include estimates and forecasts. Not necessarily equivalent to World Bank series.") : (lang==="es"?"Eurostat: serie armonizada independiente de la OCDE.":lang==="zh"?"Eurostat：独立于OECD的协调数据。":"Eurostat: harmonised series, separate from OECD.")}</p>}
         {view === "fx" ? (
           <FxView global={data.global} />
         ) : view === "indices" ? (

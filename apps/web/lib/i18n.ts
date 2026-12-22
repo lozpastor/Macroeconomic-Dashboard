@@ -454,15 +454,20 @@ const SOURCE_DETAILS: Record<"en" | "zh", Record<string, string>> = {
 
 export type Translator = ReturnType<typeof createT>;
 
+const OFFICIAL_LABELS: Record<Lang, Record<string,string>> = {
+ es:{imfGrowth:"PIB real · FMI",imfInflation:"Inflación anual · FMI",imfDebt:"Deuda gobierno general · FMI",imfBalance:"Saldo gobierno general · FMI",euroHicp:"IPCA armonizado · Eurostat",euroUnemployment:"Desempleo 15–74 · Eurostat"},
+ en:{imfGrowth:"Real GDP · IMF",imfInflation:"Annual inflation · IMF",imfDebt:"General government debt · IMF",imfBalance:"General government balance · IMF",euroHicp:"Harmonised CPI · Eurostat",euroUnemployment:"Unemployment 15–74 · Eurostat"},
+ zh:{imfGrowth:"实际GDP · IMF",imfInflation:"年通胀 · IMF",imfDebt:"一般政府债务 · IMF",imfBalance:"一般政府财政余额 · IMF",euroHicp:"协调CPI · Eurostat",euroUnemployment:"15–74岁失业率 · Eurostat"}
+};
 export function createT(lang: Lang) {
   return {
     lang,
     t: (key: string, vars?: Vars) => interpolate(UI[lang][key] ?? UI.es[key] ?? key, vars),
     cat: (key: string) => CATEGORIES[lang][key] ?? key,
-    tab: (key: string) => TABS[lang][key] ?? key,
+    tab: (key: string) => TABS[lang][key] ?? OFFICIAL_LABELS[lang][key] ?? key,
     tabDesc: (key: string) => DESCS[lang][key] ?? "",
-    mShort: (key: MetricKey) => METRIC_SHORT[lang][key] ?? key,
-    mLabel: (key: MetricKey) => METRIC_LABEL[lang][key] ?? key,
+    mShort: (key: MetricKey) => METRIC_SHORT[lang][key] ?? OFFICIAL_LABELS[lang][key] ?? key,
+    mLabel: (key: MetricKey) => METRIC_LABEL[lang][key] ?? OFFICIAL_LABELS[lang][key] ?? key,
     continent: (key: string) => CONTINENTS[lang][key] ?? key,
     freqShort: (f: Frequency) => FREQ[lang][f].short,
     freqAdj: (f: Frequency) => FREQ[lang][f].adj,

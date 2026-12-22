@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { categories, stockIndices, type Frequency } from "@/lib/demo-data";
+import { categories, stockIndices, officialMetricDefs, type Frequency } from "@/lib/demo-data";
 import { fxRateSeries, globalSeriesAt, latestOf, usdToBaseFactor, type CountryRow, type Dataset } from "@/lib/dataset";
 import { formatMoney, formatPeriod, formatValue } from "@/lib/analytics";
 import { createT, numberLocale, type Lang } from "@/lib/i18n";
@@ -22,7 +22,7 @@ export function Comparison({data,lang,baseCurrency,selected,setSelected}:{data:D
  const factor=usdToBaseFactor(data.global,baseCurrency), money=(n:number)=>factor==null?formatMoney(n,"USD"):formatMoney(n*factor,baseCurrency);
  const percent=(n:number)=>new Intl.NumberFormat(numberLocale(lang),{maximumFractionDigits:2}).format(n)+"%";
  const groups=categories.map(cat=>({key:cat.key,label:tr.cat(cat.key),rows:cat.tabs.flatMap(tab=>tab.metrics.flatMap(m=>{
-   if(m.scope!=="country"||m.key==="exchangeRate"||m.key==="tradeBalance")return [];
+   if(m.scope!=="country"||m.key==="exchangeRate"||m.key==="tradeBalance"||officialMetricDefs.some(d=>d.key===m.key))return [];
    return m.freqs.map(freq=>({key:m.key+freq,label:tr.mLabel(m.key)+(m.freqs.length>1?" · "+tr.freqShort(freq):""),source:freq==="A"?"World Bank":m.key==="riskPremium"||m.key==="countryRisk"?"OECD · Δ DEU":"OECD",url:freq==="A"?wb:oecd,freq,series:(c:CountryRow)=>c.series[m.key]?.[freq]??{},format:(n:number)=>m.key==="gdpPerCapita"?money(n):m.key==="publicDebt"?percent(n):formatValue(n,m.key)}));
  })) as Row[]}));
  const tradeRows:Row[]=(["exports","imports","balShare","expShare","impShare"] as const).map(key=>({key,label:key==="exports"?t.exports:key==="imports"?t.imports:key==="balShare"?t.difference+" (% GDP)":(key==="expShare"?t.exports:t.imports)+" (% GDP)",source:"World Bank WDI",url:wb,freq:"A",series:c=>Object.fromEntries(Object.entries(c.tradeAnnual??{}).map(([p,r])=>[p,r[key]])),format:key==="exports"||key==="imports"?money:percent}));

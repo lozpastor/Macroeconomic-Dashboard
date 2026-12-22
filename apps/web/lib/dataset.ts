@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Continent, Frequency, MetricKey } from "./demo-data";
+import { officialMetricDefs, type Continent, type Frequency, type MetricKey } from "./demo-data";
 import { assetPath } from "./asset-path";
 
 export type MetricSeries = Partial<Record<Frequency, Record<string, number>>>;
@@ -184,6 +184,15 @@ export function useDataset(): DatasetState {
         return response.json();
       })
       .then((data: Dataset) => {
+        for (const def of officialMetricDefs) {
+          const periods = new Set(data.periods[def.freq]);
+          for (const country of data.countries) {
+            const history = country.official?.[def.key] ?? {};
+            country.series[def.key] = { [def.freq]: history };
+            for (const period of Object.keys(history)) periods.add(period);
+          }
+          data.periods[def.freq] = [...periods].sort();
+        }
         if (!cancelled) setState({ status: "ready", data });
       })
       .catch((error: unknown) => {
