@@ -9,7 +9,7 @@
   ],
   "scripts": {
     "fetch:data": "node scripts/fetch-gdp-data.mjs",
-    "postfetch:data": "node scripts/patch-trade-freq.mjs",
+    "postfetch:data": "npm run enrich:data && node scripts/patch-trade-freq.mjs",
     "validate:data": "node scripts/validate-dataset.mjs",
     "sync:pages-root": "node scripts/sync-pages-root.mjs",
     "dev:web": "npm --workspace apps/web run dev",
@@ -18,7 +18,8 @@
     "test:web": "npm --workspace apps/web run test",
     "test:api": "pytest apps/api/tests",
     "compose:up": "docker compose -f infra/docker/docker-compose.yml up --build",
-    "compose:down": "docker compose -f infra/docker/docker-compose.yml down"
+    "compose:down": "docker compose -f infra/docker/docker-compose.yml down",
+    "enrich:data": "node scripts/enrich-official-data.mjs"
   },
   "engines": {
     "node": ">=20",

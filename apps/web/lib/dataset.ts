@@ -37,6 +37,8 @@ export type CountryRow = {
   currency: string | null;
   series: Partial<Record<MetricKey, MetricSeries>>;
   trade: CountryTrade | null;
+  official?: Record<string, Record<string, number>>;
+  tradeAnnual?: Record<string, TradePeriodRec>;
 };
 
 export type DataSource = { name: string; url: string; detail: string };
@@ -77,16 +79,8 @@ export function tradeRecAt(
   freq: Frequency,
   period: string | null
 ): TradePeriodRec | null {
-  const trade = country.trade;
-  if (!trade) return null;
-  const byFreq = trade.freq?.[freq]?.data;
-  if (byFreq && period && byFreq[period]) return byFreq[period];
-  // Fallback to the base annual figures when the requested period is missing.
-  if (freq === "A") {
-    const annual = trade.freq?.A?.data;
-    if (annual && period && annual[period]) return annual[period];
-  }
-  return null;
+  // Only WDI observations; legacy synthetic frequencies are deliberately ignored.
+  return freq === "A" && period ? country.tradeAnnual?.[period] ?? null : null;
 }
 
 /**

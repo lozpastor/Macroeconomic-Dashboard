@@ -711,12 +711,17 @@ async function main() {
       deficit: { A: deficitA.get(iso3) ?? {} },
       countryRisk: { M: riskPremiumM.get(iso3) ?? {} }
     };
-    const hasData = Object.values(series).some((byFreq) =>
-      Object.values(byFreq).some((h) => Object.keys(h).length > 0)
-    );
+    const previous = existing?.countries?.find(c => c.iso3 === iso3);
+    // A successful yet incomplete provider response must not erase historical observations.
+    for (const [metric, frequencies] of Object.entries(series)) {
+      for (const [freq, observations] of Object.entries(frequencies)) {
+        frequencies[freq] = { ...previous?.series?.[metric]?.[freq], ...observations };
+      }
+    }
+    const hasData = Object.values(series).some(byFreq => Object.values(byFreq).some(h => Object.keys(h).length > 0));
     const trade = tradeByIso3.get(iso3) ?? null;
-    if (!hasData && !trade) continue;
-    countries.push({ ...meta, series, trade });
+    if (!hasData && !trade && !previous?.official && !previous?.tradeAnnual) continue;
+    countries.push({ ...meta, series, trade, official: previous?.official, tradeAnnual: previous?.tradeAnnual });
   }
   countries.sort((a, b) => a.name.localeCompare(b.name));
 
@@ -757,6 +762,14 @@ async function main() {
   // ---------------------------------------------------------------------------
   // Sources
   // ---------------------------------------------------------------------------
+
+  for (const freq of ["A","Q","M","D"]) {
+    const all = new Set(periods[freq]);
+    for (const country of countries) for (const metric of Object.values(country.series)) {
+      for (const period of Object.keys(metric[freq] ?? {})) all.add(period);
+    }
+    periods[freq] = [...all].sort(periodSorter(freq));
+  }
 
   const sources = [
     {
