@@ -32,11 +32,13 @@ assert(dataset.global && typeof dataset.global === "object", "global indicators 
 assert(dataset.periods?.A?.length > 0, "annual periods missing");
 assert(dataset.periods?.M?.length > 0, "monthly periods missing");
 assert(dataset.periods?.D?.length > 0, "daily periods missing");
-assert(dataset.tradePeriods?.M?.includes(current.month), `trade monthly periods should include ${current.month}`);
-assert(dataset.tradePeriods?.Q?.includes(current.quarter), `trade quarterly periods should include ${current.quarter}`);
-
-const hasTrade = dataset.countries.some((country) => country.trade?.freq?.M?.data?.[current.month]);
-assert(hasTrade, `no country has trade data for ${current.month}`);
+assert(dataset.tradePeriods?.A?.length > 0, "observed annual trade periods missing");
+assert(!dataset.tradePeriods?.M?.length && !dataset.tradePeriods?.Q?.length, "synthetic trade periods must not be published");
+assert(dataset.countries.some(c => Object.keys(c.tradeAnnual ?? {}).length), "official WDI trade missing");
+for(const c of dataset.countries){
+  assert(!c.trade?.freq, "legacy synthetic trade must be removed");
+  for(const r of Object.values(c.tradeAnnual??{}))assert(Object.values(r).every(Number.isFinite), "non-finite trade record");
+}
 
 const summary = {
   updatedAt: dataset.updatedAt,

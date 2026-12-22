@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Continent, Frequency, MetricKey } from "./demo-data";
+import { officialMetricDefs, type Continent, type Frequency, type MetricKey } from "./demo-data";
 import { assetPath } from "./asset-path";
 
 export type MetricSeries = Partial<Record<Frequency, Record<string, number>>>;
@@ -37,6 +37,8 @@ export type CountryRow = {
   currency: string | null;
   series: Partial<Record<MetricKey, MetricSeries>>;
   trade: CountryTrade | null;
+  official?: Record<string, Record<string, number>>;
+  tradeAnnual?: Record<string, TradePeriodRec>;
 };
 
 export type DataSource = { name: string; url: string; detail: string };
@@ -77,16 +79,8 @@ export function tradeRecAt(
   freq: Frequency,
   period: string | null
 ): TradePeriodRec | null {
-  const trade = country.trade;
-  if (!trade) return null;
-  const byFreq = trade.freq?.[freq]?.data;
-  if (byFreq && period && byFreq[period]) return byFreq[period];
-  // Fallback to the base annual figures when the requested period is missing.
-  if (freq === "A") {
-    const annual = trade.freq?.A?.data;
-    if (annual && period && annual[period]) return annual[period];
-  }
-  return null;
+  // Only WDI observations; legacy synthetic frequencies are deliberately ignored.
+  return freq === "A" && period ? country.tradeAnnual?.[period] ?? null : null;
 }
 
 /**
@@ -190,6 +184,15 @@ export function useDataset(): DatasetState {
         return response.json();
       })
       .then((data: Dataset) => {
+        for (const def of officialMetricDefs) {
+          const periods = new Set(data.periods[def.freq]);
+          for (const country of data.countries) {
+            const history = country.official?.[def.key] ?? {};
+            country.series[def.key] = { [def.freq]: history };
+            for (const period of Object.keys(history)) periods.add(period);
+          }
+          data.periods[def.freq] = [...periods].sort();
+        }
         if (!cancelled) setState({ status: "ready", data });
       })
       .catch((error: unknown) => {

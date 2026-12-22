@@ -5,6 +5,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type { EChartsOption } from "echarts";
 import {
   categories,
+  officialMetricDefs,
   continents,
   MAX_COMPARE,
   metricConfig,
@@ -91,6 +92,7 @@ import { Flag } from "./flag";
 import { WorldMap } from "./world-map";
 import { CountryAnalysis, GlobalSpread } from "./supplementary-charts";
 import { Chart } from "./chart";
+import { Comparison } from "./comparison";
 
 const LINE_COLORS = [
   "#234c3a",
@@ -819,7 +821,7 @@ function TradePanel({
 
   // Countries with trade data for the active period, restricted to the continent.
   const tradeCountries = useMemo(
-    () => countries.filter((c) => c.trade && (!continent || c.continent === continent) && tradeRecAt(c, freq, period) != null),
+    () => countries.filter((c) => (!continent || c.continent === continent) && tradeRecAt(c, freq, period) != null),
     [countries, continent, freq, period]
   );
 
@@ -838,15 +840,12 @@ function TradePanel({
       : null) ||
     null;
 
-  // Category value for a country, scaled from the annual breakdown to the period.
+  // Category values only from the actual Comtrade reference year.
   const catValue = (c: CountryRow, cat: string): number => {
-    const rec = tradeRecAt(c, freq, period);
     const t = c.trade;
-    if (!rec || !t) return 0;
-    const expScale = t.exports.total ? rec.exports / t.exports.total : 0;
-    const impScale = t.imports.total ? rec.imports / t.imports.total : 0;
-    const exp = (t.exports.categories[cat] ?? 0) * expScale;
-    const imp = (t.imports.categories[cat] ?? 0) * impScale;
+    if (!t || freq !== "A" || period !== String(t.year)) return 0;
+    const exp = t.exports.categories[cat] ?? 0;
+    const imp = t.imports.categories[cat] ?? 0;
     return (tradeFlow === "exports" ? exp : tradeFlow === "imports" ? imp : exp - imp) * factor;
   };
 
@@ -864,7 +863,7 @@ function TradePanel({
 
   // Single-country breakdown by category (no category filter, single country).
   const breakdown = useMemo(() => {
-    if (tradeCategory || !target) return [];
+    if (tradeCategory || !target?.trade) return [];
     const keys = new Set([
       ...Object.keys(target.trade!.exports.categories),
       ...Object.keys(target.trade!.imports.categories)
@@ -960,10 +959,10 @@ function TradePanel({
     } as EChartsOption;
   }, [multiCatKeys, selectedCountries, tradeFlow, freq, period, factor, baseCurrency]);
 
-  // Evolution over sub-annual periods for the active country.
-  const evoFreq: Frequency = freq === "A" ? "Q" : freq;
+  // Evolution of observed annual WDI trade for the active country.
+  const evoFreq: Frequency = "A";
   const evoOption: EChartsOption | null = useMemo(() => {
-    const data = target?.trade?.freq?.[evoFreq]?.data;
+    const data = target?.tradeAnnual;
     if (!data) return null;
     const periods = Object.keys(data).sort();
     if (!periods.length) return null;
@@ -1017,6 +1016,7 @@ function TradePanel({
         </h2>
       </div>
 
+      <p className="mb-4 text-xs text-stone-500">{lang==="es"?"Totales: Banco Mundial (bienes y servicios). Categorías: UN Comtrade (solo bienes, año publicado); no se extrapolan datos.":lang==="zh"?"总量：世界银行（商品和服务）；分类：UN Comtrade（商品，仅发布年份）。":"Totals: World Bank (goods and services). Categories: UN Comtrade (goods only, published year); no extrapolation."}</p>
       {tradeCountries.length === 0 ? (
         <p className="py-8 text-center text-sm text-stone-400">{tr.t("noTradePeriod")}</p>
       ) : tradeCategory ? (
@@ -1074,7 +1074,7 @@ function TradePanel({
           <p className="mb-2 text-xs text-stone-400">
             {tr.t("byProductCategory", { flow: flowWord })}
           </p>
-          <Chart option={horizontalBars(breakdown.map((r) => ({ name: r.label, value: r.value })))} height={Math.max(220, breakdown.length * 30)} />
+          {breakdown.length ? <Chart option={horizontalBars(breakdown.map((r) => ({ name: r.label, value: r.value })))} height={Math.max(220, breakdown.length * 30)} /> : <p className="py-4 text-sm text-stone-500">{noData(lang)}</p>}
           {evoOption && (
             <div className="mt-6 border-t border-stone-200 pt-4">
               <p className="mb-2 text-xs text-stone-400">
@@ -1156,7 +1156,7 @@ function DataUpdatedBadge({ date }: { date: string }) {
   );
 }
 
-function HeaderNav() {
+function HeaderNav({onNavigate}:{onNavigate?:()=>void}) {
   const { category, metric, setCategory, setMetric, lang } = useMacroStore();
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState(category);
@@ -1188,7 +1188,7 @@ function HeaderNav() {
           {current.tabs.map((item) => <button type="button" key={item.key}
             aria-current={tabForMetric(metric).key === item.key ? "page" : undefined}
             title={item.desc ? tr.tabDesc(item.key) : undefined}
-            onClick={() => { if (current.key !== category) setCategory(current.key); setMetric(item.metrics[0].key); setOpen(false); }}
+            onClick={() => { if (current.key !== category) setCategory(current.key); setMetric(item.metrics[0].key); setOpen(false); onNavigate?.(); }}
             className={`block w-full rounded px-3 py-2.5 text-left text-sm ${tabForMetric(metric).key === item.key ? "bg-stone-900 text-white" : "text-stone-600 hover:bg-stone-100"}`}>
             {tr.tab(item.key)}
           </button>)}
@@ -1204,6 +1204,8 @@ function HeaderNav() {
 
 export function Dashboard() {
   const state = useDataset();
+  const [comparisonOpen, setComparisonOpen] = useState(false);
+  const [comparisonCountries, setComparisonCountries] = useState<string[]>([]);
   const {
     metric, setMetric,
     frequency, setFrequency,
@@ -1363,7 +1365,8 @@ export function Dashboard() {
         <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-6 py-2 text-[11px]">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3">
             <span className="text-[10px] uppercase tracking-[0.32em] text-stone-400">Macroeconomic Atlas</span>
-            <HeaderNav />
+            <HeaderNav onNavigate={() => setComparisonOpen(false)} />
+            <button type="button" onClick={() => setComparisonOpen(v=>!v)} aria-pressed={comparisonOpen} className={`rounded border px-3 py-1.5 text-xs font-medium ${comparisonOpen ? "border-[#234c3a] bg-[#234c3a] text-white" : "border-stone-300 bg-white text-stone-700"}`}>{lang==="es"?"Comparativa":lang==="zh"?"国家对比":"Compare"}</button>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <GlobalCurrencySelector />
@@ -1373,6 +1376,7 @@ export function Dashboard() {
           </div>
         </div>
       </div>
+      {comparisonOpen ? <Comparison data={data} lang={lang} baseCurrency={baseCurrency} selected={comparisonCountries} setSelected={setComparisonCountries} /> : <>
       <header className="border-b border-stone-200">
         <div data-testid="analysis-toolbar" className="mx-auto flex max-w-[1500px] flex-wrap items-center gap-4 px-6 py-3">
           <div data-testid="toolbar-insights" className="min-w-0 flex-[1_1_360px]">
@@ -1432,6 +1436,7 @@ export function Dashboard() {
       </header>
 
       <div className="mx-auto max-w-[1500px] px-6 py-6">
+        {officialMetricDefs.some(d=>d.key===metric) && <p className="mb-4 rounded border border-stone-200 bg-white px-4 py-2 text-sm text-stone-600">{metric.startsWith("imf") ? (lang==="es"?"FMI (WEO): serie anual; puede incluir estimaciones y previsiones. No equivale necesariamente a las series del Banco Mundial.":lang==="zh"?"IMF WEO：年度数据可能包含估计和预测，与世界银行数据口径可能不同。":"IMF WEO: annual series, may include estimates and forecasts. Not necessarily equivalent to World Bank series.") : (lang==="es"?"Eurostat: serie armonizada independiente de la OCDE.":lang==="zh"?"Eurostat：独立于OECD的协调数据。":"Eurostat: harmonised series, separate from OECD.")}</p>}
         {view === "fx" ? (
           <FxView global={data.global} />
         ) : view === "indices" ? (
@@ -1599,6 +1604,7 @@ export function Dashboard() {
           </>
         )}
       </div>
+      </>}
       <SiteFooter />
     </main>
   );

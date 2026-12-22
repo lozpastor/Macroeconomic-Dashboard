@@ -27,3 +27,19 @@
 - Alta frecuencia: cada hora si proveedor y licencia lo permiten.
 - World Bank/UN/OECD: diaria o semanal, segun disponibilidad.
 - IMF/BIS/ECB/FRED: diaria para series monetarias y financieras.
+
+## Supplemental official observations (2026-12)
+
+Run `npm run enrich:data` to update the official supplements without the full ETL.
+The scheduled refresh also runs this automatically before validation and deployment.
+
+| Series | Provider / code | Methodology |
+| --- | --- | --- |
+| General government gross debt and balance | IMF WEO DataMapper GGXWDG_NGDP, GGXCNL_NGDP | Annual % GDP; separate from WDI central-government measures. WEO may include staff estimates and forecasts. |
+| Real GDP growth and annual CPI inflation | IMF WEO NGDP_RPCH, PCPIPCH | Annual, separate from monthly inflation and national accounts observations. |
+| Harmonised unemployment | Eurostat une_rt_m | Monthly, seasonally adjusted, total sex and age 15–74. Not spliced into OECD age 15+ series. |
+| HICP annual inflation | Eurostat prc_hicp_minr | Monthly annual change, ECOICOP 2 total. Separate from national CPI. |
+| External trade | World Bank NE.EXP.GNFS.CD, NE.IMP.GNFS.CD, NY.GDP.MKTP.CD | Annual goods and services in current USD; GDP shares calculated only where all three observations match. |
+| Goods by product | UN Comtrade | Actual published reference year only; goods are not the same universe as WDI goods and services. |
+
+The old synthetic monthly/quarterly trade projections are removed, rather than presented as current data. Annual WDI trade is used in their place; actual subannual series can be added when compatible source observations are available. Sources can fail independently without deleting existing supplemental records. IMF observations through the current year may be estimates; no future years are displayed. Compare mode offers either each country's latest observation or the newest period present for all selected countries.

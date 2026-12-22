@@ -32,7 +32,8 @@ export type MetricKey =
   | "unemployment" | "cci"
   | "fedRate" | "ecbRate" | "bondYield" | "riskPremium"
   | "exchangeRate" | "tradeBalance" | "indices"
-  | "publicDebt" | "deficit" | "countryRisk";
+  | "publicDebt" | "deficit" | "countryRisk"
+  | "imfGrowth" | "imfInflation" | "imfDebt" | "imfBalance" | "euroHicp" | "euroUnemployment";
 
 export type MetricScope = "country" | "global" | "globalMulti";
 
@@ -259,7 +260,7 @@ export const categories: CategoryConfig[] = [
         view: "trade",
         desc: "Diferencia entre exportaciones e importaciones. Se muestra en % del PIB y en valor por categoria de producto.",
         metrics: [
-          { key: "tradeBalance", short: "Balanza", label: "Balanza comercial (% del PIB)", unit: "%PIB", decimals: 1, kind: "growth", freqs: ["A", "Q", "M"], scope: "country" }
+          { key: "tradeBalance", short: "Balanza", label: "Balanza comercial (% del PIB)", unit: "%PIB", decimals: 1, kind: "growth", freqs: ["A"], scope: "country" }
         ]
       },
       {
@@ -304,6 +305,21 @@ export const categories: CategoryConfig[] = [
     ]
   }
 ];
+
+// Supplemental series are displayed separately: no splicing different methodologies.
+export const officialMetricDefs = [
+  { category:"growth", key:"imfGrowth", freq:"A", source:"IMF WEO", label:"PIB real · FMI" },
+  { category:"inflation", key:"imfInflation", freq:"A", source:"IMF WEO", label:"Inflación anual · FMI" },
+  { category:"inflation", key:"euroHicp", freq:"M", source:"Eurostat", label:"IPCA armonizado · Eurostat" },
+  { category:"labour", key:"euroUnemployment", freq:"M", source:"Eurostat", label:"Desempleo 15–74 · Eurostat" },
+  { category:"fiscal", key:"imfDebt", freq:"A", source:"IMF WEO", label:"Deuda gobierno general · FMI" },
+  { category:"fiscal", key:"imfBalance", freq:"A", source:"IMF WEO", label:"Saldo gobierno general · FMI" }
+] as const;
+for (const def of officialMetricDefs) {
+  categories.find(c=>c.key===def.category)?.tabs.push({
+    key:def.key, label:def.label, metrics:[{key:def.key,short:def.label,label:def.label,unit:"%",decimals:1,kind:"rate",freqs:[def.freq],scope:"country"}]
+  });
+}
 
 // Flatten helpers
 const allTabs = categories.flatMap((c) => c.tabs);
