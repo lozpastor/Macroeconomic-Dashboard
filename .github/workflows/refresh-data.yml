@@ -37,6 +37,8 @@ jobs:
         run: npm ci
       - name: Refresh dataset
         run: npm run fetch:data
+        env:
+          COMTRADE_API_KEY: ${{ secrets.COMTRADE_API_KEY }}
       - name: Validate refreshed dataset
         run: npm run validate:data
       - uses: actions/configure-pages@v5
@@ -49,12 +51,12 @@ jobs:
         run: npm run sync:pages-root
       - name: Commit refreshed dataset and static export
         run: |
-          if git diff --quiet -- apps/web/public/data/gdp-dataset.json apps/web/public/data/observed-gaps.json index.html index.txt 404.html 404 _next data/gdp-dataset.json data/observed-gaps.json maps; then
+          if git diff --quiet -- apps/web/public/data/gdp-dataset.json apps/web/public/data/observed-gaps.json apps/web/public/data/official-backfill.json apps/web/public/data/trade-history.json docs/DATA_COVERAGE.md docs/data-coverage.csv index.html index.txt 404.html 404 _next data/gdp-dataset.json data/observed-gaps.json data/official-backfill.json data/trade-history.json maps flags; then
             echo "Dataset and static export unchanged; nothing to commit."
           else
             git config user.name "github-actions[bot]"
             git config user.email "github-actions[bot]@users.noreply.github.com"
-            git add apps/web/public/data/gdp-dataset.json apps/web/public/data/observed-gaps.json index.html index.txt 404.html 404 _next data/gdp-dataset.json data/observed-gaps.json maps
+            git add apps/web/public/data/gdp-dataset.json apps/web/public/data/observed-gaps.json apps/web/public/data/official-backfill.json apps/web/public/data/trade-history.json docs/DATA_COVERAGE.md docs/data-coverage.csv index.html index.txt 404.html 404 _next data/gdp-dataset.json data/observed-gaps.json data/official-backfill.json data/trade-history.json maps flags
             git commit -m "chore(data): refresh macro dataset and static site"
             git push
           fi

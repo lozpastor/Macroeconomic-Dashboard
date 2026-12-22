@@ -93,6 +93,8 @@ import { WorldMap } from "./world-map";
 import { CountryAnalysis, GlobalSpread } from "./supplementary-charts";
 import { Chart } from "./chart";
 import { observationSource } from "@/lib/gapfill";
+import { tradeRecordAt } from "@/lib/official-backfill";
+import { tradeCategoryAt } from "@/lib/comparison-trade";
 import { Comparison } from "./comparison";
 import { SourceInfo } from "./source-info";
 
@@ -844,12 +846,10 @@ function TradePanel({
     null;
 
   // Category values only from the actual Comtrade reference year.
-  const catValue = (c: CountryRow, cat: string): number => {
-    const t = c.trade;
-    if (!t || freq !== "A" || period !== String(t.year)) return 0;
-    const exp = t.exports.categories[cat] ?? 0;
-    const imp = t.imports.categories[cat] ?? 0;
-    return (tradeFlow === "exports" ? exp : tradeFlow === "imports" ? imp : exp - imp) * factor;
+  const catValue = (c: CountryRow, cat: string): number | null => {
+    if (freq !== "A" || !period) return null;
+    const value=tradeCategoryAt(c,period,cat,tradeFlow==="exports"?"exports":tradeFlow==="imports"?"imports":"balance");
+    return value==null?null:value*factor;
   };
 
   // Cross-country ranking when a category is selected (limited to the selection
@@ -859,21 +859,19 @@ function TradePanel({
     const base = multi ? selectedCountries : tradeCountries;
     return base
       .map((c) => ({ country: c, value: catValue(c, tradeCategory) }))
-      .filter((r) => r.value !== 0)
+      .filter((r): r is typeof r & {value:number} => r.value != null)
       .sort((a, b) => Math.abs(b.value) - Math.abs(a.value))
       .slice(0, 15);
   }, [tradeCountries, selectedCountries, multi, tradeCategory, tradeFlow, freq, period, factor]);
 
   // Single-country breakdown by category (no category filter, single country).
   const breakdown = useMemo(() => {
-    if (tradeCategory || !target?.trade) return [];
-    const keys = new Set([
-      ...Object.keys(target.trade!.exports.categories),
-      ...Object.keys(target.trade!.imports.categories)
-    ]);
+    if (tradeCategory || !target || !period) return [];
+    const trade=tradeRecordAt(target,period);if(!trade)return [];
+    const keys = new Set([...Object.keys(trade.exports?.categories??{}),...Object.keys(trade.imports?.categories??{})]);
     return Array.from(keys)
       .map((key) => ({ key, label: catLabel(key), value: catValue(target, key) }))
-      .filter((r) => r.value !== 0)
+      .filter((r): r is typeof r & {value:number} => r.value != null)
       .sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
   }, [target, tradeCategory, tradeFlow, freq, period, factor]);
 
@@ -925,8 +923,8 @@ function TradePanel({
   // the breakdown keeps the single-country layout (categories on the Y axis)
   // while adding a bar per country to compare them within each category.
   const multiCatKeys = useMemo(() => {
-    const keys = cats.map((c) => c.key).filter((k) => selectedCountries.some((c) => catValue(c, k) !== 0));
-    const agg = (k: string) => selectedCountries.reduce((s, c) => s + Math.abs(catValue(c, k)), 0);
+    const keys = cats.map((c) => c.key).filter((k) => selectedCountries.some((c) => catValue(c, k) != null));
+    const agg = (k: string) => selectedCountries.reduce((s, c) => s + Math.abs(catValue(c, k)??0), 0);
     return keys.sort((a, b) => agg(b) - agg(a));
   }, [cats, selectedCountries, tradeFlow, freq, period, factor]);
 
@@ -1019,7 +1017,7 @@ function TradePanel({
         </h2>
       </div>
 
-      <p className="mb-4 text-xs text-stone-500">{lang==="es"?"Totales: Banco Mundial (bienes y servicios). Categorías: UN Comtrade (solo bienes, año publicado); no se extrapolan datos.":lang==="zh"?"总量：世界银行（商品和服务）；分类：UN Comtrade（商品，仅发布年份）。":"Totals: World Bank (goods and services). Categories: UN Comtrade (goods only, published year); no extrapolation."}</p>
+      <p className="mb-4 text-xs text-stone-500">{lang==="es"?"Totales: Banco Mundial (bienes y servicios). Categorías: UN Comtrade / Eurostat Comext (bienes, año publicado); conversión Comext con cambio medio anual BCE.":lang==="zh"?"总量：世界银行（商品和服务）；分类：UN Comtrade / Eurostat Comext（商品，仅发布年份）。":"Totals: World Bank (goods and services). Categories: UN Comtrade / Eurostat Comext (goods, published year); Comext uses ECB annual FX."}</p>
       {tradeCountries.length === 0 ? (
         <p className="py-8 text-center text-sm text-stone-400">{tr.t("noTradePeriod")}</p>
       ) : tradeCategory ? (

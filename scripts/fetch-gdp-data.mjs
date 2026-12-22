@@ -633,21 +633,9 @@ async function main() {
     if (m) limitDaily(m, 5);
   }
 
-  console.log("Fetching UN Comtrade trade-by-category (serialized)...");
-  const reporters = await tryParse(() => fetchComtradeReporters(), "Comtrade reporters");
+  // Historical goods data is refreshed by backfill-trade-history.mjs after this
+  // ETL. Preserve the legacy observations without consuming the request budget.
   const tradeByIso3 = existingTradeMap(existing);
-  if (reporters) {
-    for (const iso3 of TRADE_COUNTRIES) {
-      const code = reporters.get(iso3);
-      if (code == null) continue;
-      const trade = await fetchTradeForCountry(code).catch((err) => {
-        console.warn(`WARN: Comtrade ${iso3} failed (${err.message}).`);
-        return null;
-      });
-      if (trade) tradeByIso3.set(iso3, trade);
-    }
-  }
-  console.log(`Comtrade: trade data for ${tradeByIso3.size}/${TRADE_COUNTRIES.length} countries.`);
 
   // ---------------------------------------------------------------------------
   // Compute derived metrics
@@ -775,7 +763,7 @@ async function main() {
     {
       name: "World Bank Open Data",
       url: "https://data.worldbank.org",
-      detail: "PIB anual, PIB per capita, deuda publica %PIB, deficit %PIB, balanza comercial %PIB. Cobertura global."
+      detail: "PIB anual, PIB per capita, deuda gobierno central %PIB, saldo de caja %PIB, balanza comercial %PIB. Cobertura global."
     },
     {
       name: "OECD (SDMX)",

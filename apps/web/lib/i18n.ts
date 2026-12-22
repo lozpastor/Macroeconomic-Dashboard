@@ -455,9 +455,9 @@ const SOURCE_DETAILS: Record<"en" | "zh", Record<string, string>> = {
 export type Translator = ReturnType<typeof createT>;
 
 const OFFICIAL_LABELS: Record<Lang, Record<string,string>> = {
- es:{imfGrowth:"PIB real · FMI",imfInflation:"Inflación anual · FMI",imfDebt:"Deuda gobierno general · FMI",imfBalance:"Saldo gobierno general · FMI",euroHicp:"IPCA armonizado · Eurostat",euroUnemployment:"Desempleo 15–74 · Eurostat"},
- en:{imfGrowth:"Real GDP · IMF",imfInflation:"Annual inflation · IMF",imfDebt:"General government debt · IMF",imfBalance:"General government balance · IMF",euroHicp:"Harmonised CPI · Eurostat",euroUnemployment:"Unemployment 15–74 · Eurostat"},
- zh:{imfGrowth:"实际GDP · IMF",imfInflation:"年通胀 · IMF",imfDebt:"一般政府债务 · IMF",imfBalance:"一般政府财政余额 · IMF",euroHicp:"协调CPI · Eurostat",euroUnemployment:"15–74岁失业率 · Eurostat"}
+ es:{wbCentralDebt:"Deuda gobierno central · Banco Mundial",wbCashBalance:"Saldo de caja · Banco Mundial",gemUnemployment:"Desempleo nacional · Banco Mundial",imfGrowth:"PIB real · FMI",imfInflation:"Inflación anual · FMI",imfDebt:"Deuda gobierno general · FMI",imfBalance:"Saldo gobierno general · FMI",euroHicp:"IPCA armonizado · Eurostat",euroUnemployment:"Desempleo 15–74 · Eurostat"},
+ en:{wbCentralDebt:"Central government debt · World Bank",wbCashBalance:"Cash surplus/deficit · World Bank",gemUnemployment:"National unemployment · World Bank",imfGrowth:"Real GDP · IMF",imfInflation:"Annual inflation · IMF",imfDebt:"General government debt · IMF",imfBalance:"General government balance · IMF",euroHicp:"Harmonised CPI · Eurostat",euroUnemployment:"Unemployment 15–74 · Eurostat"},
+ zh:{wbCentralDebt:"中央政府债务 · 世界银行",wbCashBalance:"现金盈余／赤字 · 世界银行",gemUnemployment:"国家失业率 · 世界银行",imfGrowth:"实际GDP · IMF",imfInflation:"年通胀 · IMF",imfDebt:"一般政府债务 · IMF",imfBalance:"一般政府财政余额 · IMF",euroHicp:"协调CPI · Eurostat",euroUnemployment:"15–74岁失业率 · Eurostat"}
 };
 export function createT(lang: Lang) {
   return {

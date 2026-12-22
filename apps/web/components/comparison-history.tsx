@@ -7,6 +7,7 @@ import type { Lang } from "@/lib/i18n";
 import { formatPeriod } from "@/lib/analytics";
 import { historicalPeriods, countryDisplayName, countryColors } from "@/lib/comparison";
 import { observationSource } from "@/lib/gapfill";
+import { goodsTradeSource } from "@/lib/official-backfill";
 import { Chart } from "./chart";
 import { Flag } from "./flag";
 import { SourceInfo } from "./source-info";
@@ -17,8 +18,9 @@ export type ComparisonRow={key:string;label:string;source:string;url:string;freq
 export type ComparisonGroup={key:string;label:string;rows:ComparisonRow[]};
 export { countryColors } from "@/lib/comparison";
 export function rowSource(row:ComparisonRow,country:CountryRow,period:string){
- const key=row.key==="cpiM"?"cpi":row.key==="cpiCoreM"?"cpiCore":null;
- return (key?observationSource(country,key,period):undefined)??{name:row.source,url:row.url};
+ const key=row.key.endsWith(row.freq)?row.key.slice(0,-1):row.key;
+ if(row.source.includes("Comtrade"))return goodsTradeSource(country,period);
+ return observationSource(country,key,period)??{name:row.source,url:row.url};
 }
 const words={
  es:{title:"Evolución histórica",metric:"Indicador",from:"Desde",to:"Hasta",all:"Todo el periodo",five:"5 años",ten:"10 años",empty:"No hay observaciones para este intervalo.",missing:"Sin datos",note:"Las líneas conservan los huecos sin datos. Las series del FMI pueden incluir estimaciones y previsiones; los importes convertidos usan el tipo de cambio actual.",source:"Fuente",line:"Líneas",bars:"Barras"},
