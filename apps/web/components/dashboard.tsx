@@ -94,6 +94,7 @@ import { CountryAnalysis, GlobalSpread } from "./supplementary-charts";
 import { Chart } from "./chart";
 import { observationSource } from "@/lib/gapfill";
 import { Comparison } from "./comparison";
+import { SourceInfo } from "./source-info";
 
 const LINE_COLORS = [
   "#234c3a",
@@ -191,7 +192,7 @@ function CountryList({
               <span className="flex-1 truncate text-sm text-stone-700">{country.name}</span>
               <span className="font-serif text-sm tabular-nums text-stone-900">
                 {display(country)}
-                {observationSource(country,metric,period)&&<span className="block text-[10px] text-stone-500" title={observationSource(country,metric,period)?.name}>{observationSource(country,metric,period)?.name}</span>}
+                {(() => { const src = observationSource(country, metric, period); return src && <SourceInfo {...src} label={tr.t("dataSources")} insideButton />; })()}
               </span>
             </button>
           </li>

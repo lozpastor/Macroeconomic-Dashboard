@@ -22,6 +22,7 @@ await copyFile(resolve(out, "404.html"), resolve(root, "404.html"));
 await copyDir(resolve(out, "404"), resolve(root, "404"));
 await copyDir(resolve(out, "_next"), resolve(root, "_next"));
 await copyDir(resolve(out, "maps"), resolve(root, "maps"));
+await copyDir(resolve(out, "flags"), resolve(root, "flags"));
 await copyFile(resolve(out, "data/gdp-dataset.json"), resolve(root, "data/gdp-dataset.json"));
 await copyFile(resolve(out, "data/observed-gaps.json"), resolve(root, "data/observed-gaps.json"));
 
