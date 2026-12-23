@@ -1,6 +1,6 @@
 # Auditoría de cobertura oficial
 
-Actualización: 2026-12-22. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
+Actualización: 2026-12-23. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
 
 ## Indicadores
 
@@ -9,12 +9,12 @@ Actualización: 2026-12-22. Universo: 212 países y territorios. Horizonte: 2005
 | PIB real | A | 2025 | 212 | 0 | 192 | 77 |
 | PIB real | Q | 2026-Q3 | 93 | 119 | 46 | 10859 |
 | PIB per cápita | A | 2025 | 212 | 0 | 195 | 60 |
-| Producción industrial | M | 2026-10 | 107 | 105 | 37 | 31891 |
-| Ventas minoristas | M | 2026-11 | 50 | 162 | 2 | 43500 |
-| IPC nacional | M | 2026-11 | 177 | 35 | 38 | 12823 |
+| Producción industrial | M | 2026-11 | 107 | 105 | 1 | 32101 |
+| Ventas minoristas | M | 2026-11 | 50 | 162 | 5 | 43497 |
+| IPC nacional | M | 2026-11 | 177 | 35 | 43 | 12818 |
 | IPC nacional · media anual | A | 2025 | 178 | 34 | 163 | 782 |
 | IPC subyacente | M | 2026-11 | 41 | 171 | 36 | 45394 |
-| Desempleo armonizado OCDE / Eurostat | M | 2026-11 | 44 | 168 | 5 | 44669 |
+| Desempleo armonizado OCDE / Eurostat | M | 2026-11 | 44 | 168 | 7 | 44667 |
 | Confianza consumidor | M | 2026-11 | 42 | 170 | 31 | 44933 |
 | Rendimiento bono 10 años | M | 2026-11 | 48 | 164 | 36 | 43932 |
 | Prima vs Alemania | M | 2026-11 | 48 | 164 | 36 | 43932 |
@@ -68,26 +68,26 @@ Tipo de cambio diario: 75/212 países disponen de una divisa cubierta; no se exi
 |---|---|---|---:|
 | Fed | 2005-01 | 2026-11 | 263 |
 | BCE | 2008-10 | 2026-12 | 219 |
-| Brent | 2021-12-22 | 2026-12-22 | 1258 |
-| WTI | 2021-12-22 | 2026-12-22 | 1257 |
-| US10Y | 2021-12-22 | 2026-12-21 | 1254 |
-| sp500 | 2021-12-22 | 2026-12-21 | 1254 |
-| nasdaq | 2021-12-22 | 2026-12-21 | 1254 |
-| dowjones | 2021-12-22 | 2026-12-21 | 1254 |
-| stoxx50 | 2021-12-22 | 2026-12-22 | 1257 |
-| ftse100 | 2021-12-22 | 2026-12-22 | 1262 |
-| dax | 2021-12-22 | 2026-12-22 | 1275 |
-| cac40 | 2021-12-22 | 2026-12-22 | 1281 |
-| ibex35 | 2021-12-22 | 2026-12-22 | 1279 |
-| ftsemib | 2021-12-22 | 2026-12-22 | 1271 |
-| nikkei | 2021-12-22 | 2026-12-22 | 1221 |
-| hangseng | 2021-12-22 | 2026-12-22 | 1229 |
-| shanghai | 2021-12-22 | 2026-12-22 | 1212 |
-| sensex | 2021-12-22 | 2026-12-22 | 1233 |
-| bovespa | 2021-12-22 | 2026-12-21 | 1247 |
-| tsx | 2021-12-22 | 2026-12-21 | 1254 |
-| asx200 | 2021-12-22 | 2026-12-22 | 1264 |
-| kospi | 2021-12-22 | 2026-12-22 | 1221 |
+| Brent | 2021-12-23 | 2026-12-23 | 1258 |
+| WTI | 2021-12-23 | 2026-12-23 | 1257 |
+| US10Y | 2021-12-23 | 2026-12-21 | 1253 |
+| sp500 | 2021-12-23 | 2026-12-21 | 1253 |
+| nasdaq | 2021-12-23 | 2026-12-21 | 1253 |
+| dowjones | 2021-12-23 | 2026-12-21 | 1253 |
+| stoxx50 | 2021-12-23 | 2026-12-23 | 1256 |
+| ftse100 | 2021-12-23 | 2026-12-23 | 1261 |
+| dax | 2021-12-23 | 2026-12-23 | 1274 |
+| cac40 | 2021-12-23 | 2026-12-23 | 1280 |
+| ibex35 | 2021-12-23 | 2026-12-23 | 1278 |
+| ftsemib | 2021-12-23 | 2026-12-23 | 1270 |
+| nikkei | 2021-12-23 | 2026-12-23 | 1220 |
+| hangseng | 2021-12-23 | 2026-12-23 | 1228 |
+| shanghai | 2021-12-23 | 2026-12-23 | 1211 |
+| sensex | 2021-12-23 | 2026-12-23 | 1232 |
+| bovespa | 2021-12-23 | 2026-12-21 | 1246 |
+| tsx | 2021-12-23 | 2026-12-21 | 1253 |
+| asx200 | 2021-12-23 | 2026-12-23 | 1263 |
+| kospi | 2021-12-23 | 2026-12-23 | 1220 |
 
 ## Límites restantes
 
