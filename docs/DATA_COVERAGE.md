@@ -1,6 +1,6 @@
 # Auditoría de cobertura oficial
 
-Actualización: 2026-12-24. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
+Actualización: 2026-12-25. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
 
 ## Indicadores
 
@@ -10,11 +10,11 @@ Actualización: 2026-12-24. Universo: 212 países y territorios. Horizonte: 2005
 | PIB real | Q | 2026-Q3 | 93 | 119 | 46 | 10859 |
 | PIB per cápita | A | 2025 | 212 | 0 | 195 | 60 |
 | Producción industrial | M | 2026-11 | 107 | 105 | 1 | 32101 |
-| Ventas minoristas | M | 2026-11 | 50 | 162 | 5 | 43497 |
+| Ventas minoristas | M | 2026-11 | 50 | 162 | 6 | 43495 |
 | IPC nacional | M | 2026-11 | 177 | 35 | 43 | 12818 |
 | IPC nacional · media anual | A | 2025 | 178 | 34 | 163 | 782 |
 | IPC subyacente | M | 2026-11 | 41 | 171 | 36 | 45394 |
-| Desempleo armonizado OCDE / Eurostat | M | 2026-11 | 44 | 168 | 7 | 44667 |
+| Desempleo armonizado OCDE / Eurostat | M | 2026-11 | 44 | 168 | 7 | 44666 |
 | Confianza consumidor | M | 2026-11 | 42 | 170 | 31 | 44933 |
 | Rendimiento bono 10 años | M | 2026-11 | 48 | 164 | 36 | 43932 |
 | Prima vs Alemania | M | 2026-11 | 48 | 164 | 36 | 43932 |
@@ -70,24 +70,24 @@ Tipo de cambio diario: 75/212 países disponen de una divisa cubierta; no se exi
 | BCE | 2008-10 | 2026-12 | 219 |
 | Brent | 2021-12-27 | 2026-12-24 | 1258 |
 | WTI | 2021-12-27 | 2026-12-24 | 1257 |
-| US10Y | 2021-12-27 | 2026-12-23 | 1254 |
-| sp500 | 2021-12-27 | 2026-12-23 | 1254 |
-| nasdaq | 2021-12-27 | 2026-12-23 | 1254 |
-| dowjones | 2021-12-27 | 2026-12-23 | 1254 |
+| US10Y | 2021-12-27 | 2026-12-24 | 1255 |
+| sp500 | 2021-12-27 | 2026-12-24 | 1255 |
+| nasdaq | 2021-12-27 | 2026-12-24 | 1255 |
+| dowjones | 2021-12-27 | 2026-12-24 | 1255 |
 | stoxx50 | 2021-12-27 | 2026-12-24 | 1257 |
-| ftse100 | 2021-12-24 | 2026-12-24 | 1262 |
+| ftse100 | 2021-12-29 | 2026-12-24 | 1261 |
 | dax | 2021-12-27 | 2026-12-23 | 1274 |
-| cac40 | 2021-12-24 | 2026-12-24 | 1281 |
+| cac40 | 2021-12-27 | 2026-12-24 | 1280 |
 | ibex35 | 2021-12-27 | 2026-12-24 | 1279 |
 | ftsemib | 2021-12-27 | 2026-12-23 | 1270 |
-| nikkei | 2021-12-24 | 2026-12-24 | 1221 |
-| hangseng | 2021-12-24 | 2026-12-24 | 1229 |
-| shanghai | 2021-12-24 | 2026-12-24 | 1212 |
-| sensex | 2021-12-24 | 2026-12-24 | 1233 |
+| nikkei | 2021-12-27 | 2026-12-25 | 1221 |
+| hangseng | 2021-12-28 | 2026-12-24 | 1228 |
+| shanghai | 2021-12-27 | 2026-12-25 | 1212 |
+| sensex | 2021-12-27 | 2026-12-24 | 1232 |
 | bovespa | 2021-12-27 | 2026-12-23 | 1247 |
-| tsx | 2021-12-24 | 2026-12-23 | 1254 |
-| asx200 | 2021-12-28 | 2026-12-24 | 1264 |
-| kospi | 2021-12-24 | 2026-12-24 | 1221 |
+| tsx | 2021-12-29 | 2026-12-24 | 1254 |
+| asx200 | 2021-12-28 | 2026-12-24 | 1265 |
+| kospi | 2021-12-27 | 2026-12-24 | 1220 |
 
 ## Límites restantes
 
