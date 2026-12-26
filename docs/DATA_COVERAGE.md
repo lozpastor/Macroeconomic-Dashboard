@@ -1,6 +1,6 @@
 # Auditoría de cobertura oficial
 
-Actualización: 2026-12-25. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
+Actualización: 2026-12-26. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
 
 ## Indicadores
 
@@ -28,37 +28,37 @@ Actualización: 2026-12-25. Universo: 212 países y territorios. Horizonte: 2005
 | Importaciones % PIB | A | 2025 | 191 | 21 | 150 | 715 |
 | Saldo comercial % PIB | A | 2025 | 191 | 21 | 150 | 715 |
 | Saldo comercial valor | A | 2025 | 191 | 21 | 150 | 715 |
-| Bienes por productos · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Bienes por productos · imports | A | 2025 | 54 | 158 | 28 | 3793 |
+| Bienes por productos · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Bienes por productos · imports | A | 2025 | 56 | 156 | 28 | 3791 |
 
 ## Comercio de bienes por categorías
 
 | Indicador | Frec. | Último periodo | Países con datos | Sin datos | Completos | Huecos |
 |---|---|---|---:|---:|---:|---:|
-| Alimentos y bebidas · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Combustibles y energia · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Minerales y metales · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Quimicos y farmacia · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Plasticos y caucho · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Madera, papel y derivados · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Textiles y calzado · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Metales preciosos y joyeria · exports | A | 2025 | 54 | 158 | 27 | 3795 |
-| Maquinaria y electronica · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Material de transporte · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Instrumentos y optica · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Otros · exports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Alimentos y bebidas · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Combustibles y energia · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Minerales y metales · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Quimicos y farmacia · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Plasticos y caucho · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Madera, papel y derivados · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Textiles y calzado · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Metales preciosos y joyeria · imports | A | 2025 | 54 | 158 | 27 | 3795 |
-| Maquinaria y electronica · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Material de transporte · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Instrumentos y optica · imports | A | 2025 | 54 | 158 | 28 | 3793 |
-| Otros · imports | A | 2025 | 54 | 158 | 28 | 3793 |
+| Alimentos y bebidas · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Combustibles y energia · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Minerales y metales · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Quimicos y farmacia · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Plasticos y caucho · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Madera, papel y derivados · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Textiles y calzado · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Metales preciosos y joyeria · exports | A | 2025 | 56 | 156 | 27 | 3793 |
+| Maquinaria y electronica · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Material de transporte · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Instrumentos y optica · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Otros · exports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Alimentos y bebidas · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Combustibles y energia · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Minerales y metales · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Quimicos y farmacia · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Plasticos y caucho · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Madera, papel y derivados · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Textiles y calzado · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Metales preciosos y joyeria · imports | A | 2025 | 56 | 156 | 27 | 3793 |
+| Maquinaria y electronica · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Material de transporte · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Instrumentos y optica · imports | A | 2025 | 56 | 156 | 28 | 3791 |
+| Otros · imports | A | 2025 | 56 | 156 | 28 | 3791 |
 
 ## Mercados y series globales
 
