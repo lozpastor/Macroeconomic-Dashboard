@@ -25,6 +25,14 @@ const rules:[string,string[]][]=[
 const metricMatches=(s:string)=>rules.filter(([,words])=>words.some(w=>match(s,w))).map(([key])=>key);
 export function mentionedMetric(question:string){return metricMatches(norm(question))[0];}
 const countryMatches=(s:string,context:Context,data:Dataset)=>data.countries.filter(c=>[c.name,countryDisplayName(c,context.lang),...(aliases[c.iso3]??[])].some(n=>n.length>=3&&match(s,n))).map(c=>c.iso3);
+export const matchedCountryCodes=(question:string,context:Context,data:Dataset)=>countryMatches(norm(question),context,data);
+export function countryEditKind(question:string):"add"|"remove"|null{
+ const s=norm(question);
+ // Imperatives and explicit edit requests, not "what does Spain add to GDP?"
+ const remove=/\b(?:quita|quitar|quitame|elimina|eliminar|eliminame|excluye|excluir|retira|remove|exclude|drop)\b|移除|排除|去掉/.test(s);
+ const add=/\b(?:anade|anadir|anademe|agrega|agregar|agregame|incluye|incluir|incluyeme|incorpora|incorporar|mete|meteme|suma|sumar|add|include|insert)\b|加入|添加|加上/.test(s);
+ return remove?"remove":add?"add":null;
+}
 // The conversation selection takes precedence over unrelated dashboard filters.
 export type CountryContext={countries:string[]|null;missingReference:boolean;tooMany:boolean;followup:boolean};
 export function resolveCountryContext(question:string,context:Context,data:Dataset):CountryContext{
@@ -32,8 +40,8 @@ export function resolveCountryContext(question:string,context:Context,data:Datas
  const found=countryMatches(s,context,data);
  const previous=context.lastPlan?.countries.length?context.lastPlan.countries:context.countries;
  const reference=/\b(?:estos|esas|esos|dichos|mismos|anteriores|los de antes|los anteriores|entre ellos|entre si|ellos|ellas|los tres|los dos|los cinco|los cuatro|same countries|these countries|those countries|them|previous countries|same ones)\b|这些国家|刚才|同样的国家|它们/.test(s);
- const add=/\b(?:anade|anadir|agrega|agregar|incluye|incluir|suma|add|include)\b|加入|添加/.test(s);
- const remove=/\b(?:quita|quitar|elimina|eliminar|excluye|excluir|remove|exclude)\b|移除|排除/.test(s)&&found.length>0;
+ const add=countryEditKind(question)==="add";
+ const remove=countryEditKind(question)==="remove"&&found.length>0;
  const newScope=/\b(?:todos los paises|todas las economias|del mundo|mundial|global|ranking mundial|all countries|worldwide|global ranking|que paises|which countries|paises con mas|paises con menos|paises de europa|paises de asia|paises de africa|paises de america|paises de oceania|european countries|asian countries|top\s+\d+)\b|全球|所有国家/.test(s);
  const followup=reference||add||remove||!!context.lastPlan&&found.length===0&&!newScope;
  let countries:string[]|null=null;
@@ -57,7 +65,7 @@ export function directPlan(question:string,context:Context,data:Dataset):Plan|nu
  const selection=resolveCountryContext(question,context,data);
  if(selection.tooMany||selection.missingReference)return null;
  const hasRequest=/evolu|compar|graf|histor|cuando|desde|hasta|super|mayor|menor|inferior|por encima|por debajo|ultimo|actual|latest|history|trend|chart|when|above|below|highest|lowest|first|rank|cambio|reduc|aument|media|promedio|mediana|volatil|desviacion|rango|cuantos|cuantas|average|median|mean|standard deviation|range|how many|percent change|最高|最低|图|比较|变化|以来/.test(s)||matchedCountries.length>0;
- if(conceptual(s)||!metric&&!hasRequest)return null;
+ if(conceptual(s)||!metric&&!hasRequest&&!(context.lastPlan&&/\b20\d\d\b/.test(s)))return null;
  metric??=context.lastPlan?.metric||context.metric;
  if(!Object.hasOwn(METRICS,metric))return null;
  const def=METRICS[metric];
@@ -103,7 +111,7 @@ export function explicitDataPlan(question:string,context:Context,data:Dataset):P
  // Specific terms contain general terms (e.g. IPC subyacente and IPC).
  const keys=matches.filter(k=>!(k==="cpi"&&matches.includes("cpiCore"))&&!(k==="gdp"&&(matches.includes("gdpPerCapita")||matches.includes("nominalGDP")))&&!(k==="bondYield"&&matches.includes("riskPremium")));
  const selection=resolveCountryContext(question,context,data);
- if(keys.length===0&&context.lastPlan&&selection.followup&&selection.countries?.length&&/\b(?:anade|anadir|agrega|agregar|incluye|quita|elimina|excluye|add|remove|exclude|desde|hasta|entre|compar|mismos|estos|media|promedio|mediana|volatilidad|rango|cuantos|cuantas|average|mean|median|volatility|range|variacion|cambio|evolucion|history|change)\b|加入|排除|比较/.test(s)){
+ if(keys.length===0&&context.lastPlan&&selection.followup&&selection.countries?.length&&(/\b20\d\d\b/.test(s)||/\b(?:anade|anadir|agrega|agregar|incluye|quita|elimina|excluye|add|remove|exclude|desde|hasta|entre|compar|mismos|estos|media|promedio|mediana|volatilidad|rango|cuantos|cuantas|average|mean|median|volatility|range|variacion|cambio|evolucion|history|change)\b|加入|排除|比较/.test(s))){
   if(selection.tooMany||selection.missingReference)return null;
   return directPlan(question,context,data);
  }
@@ -150,7 +158,7 @@ function sharedPeriod(series:ResultSeries[],fromEnd:boolean,requireAll:boolean):
 export function executePlan(data:Dataset,plan:Plan,lang:Lang,external?:ExternalResult):AnalysisResult{
  const p=validatePlan(plan);if(!p)throw Error("Invalid query plan");const d=METRICS[p.metric];if(!d||["explain","clarify","tradeBreakdown","tradeFlows"].includes(p.operation))throw Error("No numeric query");
  const ranking=["rank","rankChange"].includes(p.operation);
- const selected=data.countries.filter(c=>p.countries.includes(c.iso3)||ranking&&!p.countries.length&&(!p.scope||c.continent===p.scope));
+ const selected=p.countries.length?p.countries.flatMap(key=>{const c=data.countries.find(x=>x.iso3===key);return c?[c]:[];}):data.countries.filter(c=>ranking&&(!p.scope||c.continent===p.scope));
  if(!ranking&&p.countries.length===0&&!["global","index"].includes(d.kind))throw Error("Choose a country");
  let series:ResultSeries[];
  if(d.kind==="external"){

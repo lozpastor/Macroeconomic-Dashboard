@@ -6,7 +6,7 @@ import {countryDisplayName} from "./comparison";
 import {createT} from "./i18n";
 export type GoodsFlow="exports"|"imports";
 export type TradeCategoryRecord={country:string;year:string;flow:GoodsFlow;values:Record<string,number>;sum:number;source:Source};
-export type TradeBreakdownResult={plan:Plan;countries:{iso3:string;iso2:string;name:string}[];flows:GoodsFlow[];categories:string[];records:TradeCategoryRecord[];years:string[];commonYears:string[];defaultYear:string;initialCategory:string};
+export type TradeBreakdownResult={plan:Plan;countries:{iso3:string;iso2:string;name:string}[];flows:GoodsFlow[];categories:string[];records:TradeCategoryRecord[];years:string[];commonYears:string[];defaultYear:string;initialCategory:string;initialFlow?:GoodsFlow;initialUnit?:"value"|"share"};
 const normalize=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
 const flowWords=(s:string):GoodsFlow[]=>[
  ...(/exporta(?:n)?(?:cion(?:es)?|r|n)?\b|\bexports?\b|出口/.test(s)?["exports" as const]:[]),
