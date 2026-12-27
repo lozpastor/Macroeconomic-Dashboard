@@ -9,7 +9,7 @@ import {tradeCategorySeries} from "./comparison-trade";
 const wb={name:"World Bank WDI",url:"https://data.worldbank.org"},oecd={name:"OECD",url:"https://data-explorer.oecd.org"},market={name:"Yahoo Finance",url:"https://finance.yahoo.com"};
 const sourceFor=(c:CountryRow,metric:string,frequency:string,period:string)=>observationSource(c,metric,period)??(frequency==="A"?wb:metric==="riskPremium"||metric==="countryRisk"?{name:"Derived from OECD bond yields",url:"https://data-explorer.oecd.org"}:oecd);
 const norm=(s:string)=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
-const aliases:Record<string,string[]>={ESP:["españa","espanola","espanol","spain","spanish","西班牙"],USA:["ee. uu.","eeuu","estados unidos","united states","usa","美国"],GBR:["reino unido","uk","united kingdom","英国"],DEU:["alemania","germany","alemana","德国"],CHN:["china","chinese","中国"],FRA:["francia","france","法国"],ITA:["italia","italy","意大利"]};
+const aliases:Record<string,string[]>={ESP:["españa","espanola","espanol","spain","spanish","西班牙"],USA:["ee. uu.","eeuu","estados unidos","estadosunidos","estadounidense","united states","usa","美国"],GBR:["reino unido","uk","united kingdom","英国"],DEU:["alemania","germany","alemana","aleman","german","德国"],CHN:["china","chinese","中国"],FRA:["francia","france","frances","francesa","法国"],ITA:["italia","italy","italiano","italiana","意大利"]};
 const match=(s:string,term:string)=>{const a=norm(term);return /[\u3400-\u9fff]/.test(a)?s.includes(a):new RegExp("(^|[^a-z0-9])"+a.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([^a-z0-9]|$)").test(s)};
 const rules:[string,string[]][]=[
  ["employmentRate",["tasa de empleo","employment rate","employment-to-population","就业率"]],["unemployment",["desempleo","paro","unemployment","失业"]],
@@ -22,27 +22,61 @@ const rules:[string,string[]][]=[
  ["population",["poblacion","population","人口"]],["lifeExpectancy",["esperanza de vida","life expectancy","预期寿命"]],
  ["fedRate",["fed","federal funds","美联储"]],["ecbRate",["bce","ecb","欧洲央行"]],["oilBrent",["brent"]],["oilWti",["wti"]],["exchangeRate",["tipo de cambio","exchange rate","汇率"]]
 ];
+const metricMatches=(s:string)=>rules.filter(([,words])=>words.some(w=>match(s,w))).map(([key])=>key);
+export function mentionedMetric(question:string){return metricMatches(norm(question))[0];}
+const countryMatches=(s:string,context:Context,data:Dataset)=>data.countries.filter(c=>[c.name,countryDisplayName(c,context.lang),...(aliases[c.iso3]??[])].some(n=>n.length>=3&&match(s,n))).map(c=>c.iso3);
+// The conversation selection takes precedence over unrelated dashboard filters.
+export type CountryContext={countries:string[]|null;missingReference:boolean;tooMany:boolean;followup:boolean};
+export function resolveCountryContext(question:string,context:Context,data:Dataset):CountryContext{
+ const s=norm(question).trim().replace(/^[¿¡]+/,"");
+ const found=countryMatches(s,context,data);
+ const previous=context.lastPlan?.countries.length?context.lastPlan.countries:context.countries;
+ const reference=/\b(?:estos|esas|esos|dichos|mismos|anteriores|los de antes|los anteriores|entre ellos|entre si|ellos|ellas|los tres|los dos|los cinco|los cuatro|same countries|these countries|those countries|them|previous countries|same ones)\b|这些国家|刚才|同样的国家|它们/.test(s);
+ const add=/\b(?:anade|anadir|agrega|agregar|incluye|incluir|suma|add|include)\b|加入|添加/.test(s);
+ const remove=/\b(?:quita|quitar|elimina|eliminar|excluye|excluir|remove|exclude)\b|移除|排除/.test(s)&&found.length>0;
+ const newScope=/\b(?:todos los paises|todas las economias|del mundo|mundial|global|ranking mundial|all countries|worldwide|global ranking|que paises|which countries|paises con mas|paises con menos|paises de europa|paises de asia|paises de africa|paises de america|paises de oceania|european countries|asian countries|top\s+\d+)\b|全球|所有国家/.test(s);
+ const followup=reference||add||remove||!!context.lastPlan&&found.length===0&&!newScope;
+ let countries:string[]|null=null;
+ if(add&&found.length) countries=[...new Set([...previous,...found])];
+ else if(remove) countries=previous.filter(k=>!found.includes(k));
+ else if(found.length) countries=found;
+ else if((reference||!newScope)&&previous.length) countries=[...previous];
+ return {countries,missingReference:(reference||remove||add)&&!countries?.length,tooMany:!!countries&&countries.length>5,followup};
+}
+/** A validated model plan cannot introduce new countries into a scoped chat query. */
+export function enforceCountryContext(plan:Plan|null,selection:CountryContext):Plan|null{
+ if(!plan||["explain","clarify"].includes(plan.operation)||selection.countries===null||["global","index"].includes(METRICS[plan.metric]?.kind))return plan;
+ return validatePlan({...plan,countries:selection.countries,scope:""});
+}
+const conceptual=(s:string)=>/^(?:que es|que significa|como se calcula|what is|what does|define|explain|什么是|解释)\b|\b(?:por que|why|causas?|razones?|pronostic[oa]|forecast|prediccion|correlacion|correlation|regresion|regression|media|promedio|average|mean|mediana|median)\b/.test(s);
 export function directPlan(question:string,context:Context,data:Dataset):Plan|null{
  const s=norm(question).trim().replace(/^[¿¡]+/,"");
- let metric=rules.find(([,words])=>words.some(w=>match(s,w)))?.[0]??Object.keys(METRICS).find(k=>match(s,k));
- const matchedCountries=data.countries.filter(c=>[c.name,countryDisplayName(c,context.lang),...(aliases[c.iso3]??[])].some(n=>n.length>=3&&match(s,n))).map(c=>c.iso3);
+ let metric=metricMatches(s)[0]??Object.keys(METRICS).find(k=>match(s,k));
+ const explicitMetric=!!metric;
+ const matchedCountries=countryMatches(s,context,data);
+ const selection=resolveCountryContext(question,context,data);
+ if(selection.tooMany||selection.missingReference)return null;
  const hasRequest=/evolu|compar|graf|histor|cuando|desde|hasta|super|mayor|menor|inferior|por encima|por debajo|ultimo|actual|latest|history|trend|chart|when|above|below|highest|lowest|first|rank|cambio|reduc|aument|最高|最低|图|比较|变化|以来/.test(s)||matchedCountries.length>0;
- if(!metric&&!hasRequest||/^(?:que es|what is|define|什么是)\b/.test(s)&&!matchedCountries.length)return null;
+ if(conceptual(s)||!metric&&!hasRequest)return null;
  metric??=context.lastPlan?.metric||context.metric;
  if(!Object.hasOwn(METRICS,metric))return null;
  const def=METRICS[metric];
- let frequency=def.freqs.includes(context.frequency)?context.frequency:def.freqs[0];
+ let frequency=context.lastPlan?.metric===metric&&def.freqs.includes(context.lastPlan.frequency)?context.lastPlan.frequency:(!explicitMetric||context.metric===metric)&&def.freqs.includes(context.frequency)?context.frequency:def.freqs[0];
  if(/trimestr|quarter|季度/.test(s)&&def.freqs.includes("Q"))frequency="Q";
  if(/mensual|monthly|月度/.test(s)&&def.freqs.includes("M"))frequency="M";
  if(/anual|annual|年度/.test(s)&&def.freqs.includes("A"))frequency="A";
  // Annual unemployment is a different indicator; never silently substitute.
  if(metric==="unemployment"&&/tasa anual|desempleo anual|annual unemployment/.test(s)){metric="unemploymentAnnual";frequency="A";}
  const scope=/europa|europe|欧洲/.test(s)?"Europe":/asia|亚洲/.test(s)?"Asia":"";
- const countries=matchedCountries.length?matchedCountries:context.lastPlan?.countries.length?context.lastPlan.countries:context.countries;
+ const countries=selection.countries??[];
  if(countries.length>5)return null;
- const years=[...s.matchAll(/\b(20\d\d)\b/g)].map(m=>m[1]);
- const explicitDates=[...s.matchAll(/\b(20\d\d-(?:0[1-9]|1[0-2])(?:-\d\d)?|20\d\d-q[1-4])\b/g)].map(m=>m[1].toUpperCase());
- const dates=explicitDates.length?explicitDates:years;
+ const dates=[...s.matchAll(/\b(20\d\d(?:-(?:0[1-9]|1[0-2])(?:-\d\d)?|-q[1-4])?)\b/g)].map(m=>m[1].toUpperCase());
+ // Named months are exact observations, not the complete year.
+ const months=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+ const namedMonth=s.match(/\b(enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\s+(?:de\s+)?(20\d\d)\b/);
+ if(namedMonth&&dates.length===1&&def.freqs.includes("M")){dates[0]=namedMonth[2]+"-"+String(months.indexOf(namedMonth[1])+1).padStart(2,"0");frequency="M";}
+ if(dates.length===1&&dates[0].length===7&&def.freqs.includes("M")&&!dates[0].includes("Q"))frequency="M";
+ if(dates.length===1&&dates[0].includes("Q")&&def.freqs.includes("Q"))frequency="Q";
  const threshold=s.match(/(?:super(?:o|ar|ior(?:\s+a)?|a)|mayor(?:\s+que|\s+a)?|por encima de|inferior(?:\s+a)?|menor(?:\s+que|\s+a)?|por debajo de|above|below|over|under|>)\s*(\d+(?:[.,]\d+)?)/);
  const symbol=s.match(/([<>]=?)\s*(-?\d+(?:[.,]\d+)?)/);
  const comparison=/super|mayor|por encima|inferior|menor|por debajo|above|below|over|under|exceed|超过|低于/;
@@ -52,11 +86,38 @@ export function directPlan(question:string,context:Context,data:Dataset):Plan|nu
  const op= numeric?"threshold":rank&&change?"rankChange":rank?"rank":/maxim|highest|peak|最高/.test(s)?"max":/minim|lowest|最低/.test(s)?"min":change?"change":/ultimo|actual|latest|now|最新/.test(s)?"latest":context.lastPlan&&matchedCountries.length&&!rules.some(([,w])=>w.some(a=>match(s,a)))&&!dates.length?context.lastPlan.operation:"series";
  if(["explain","clarify"].includes(op))return null;
  if(!["global","index"].includes(def.kind)&&!countries.length&&!rank)return null;
- const inherited=(!dates.length&&context.lastPlan&&matchedCountries.length&&!rules.some(([,w])=>w.some(a=>match(s,a))))?context.lastPlan:undefined;
+ const inherited=!dates.length&&context.lastPlan&&op!=="latest"&&(selection.followup||matchedCountries.length&&!explicitMetric)?context.lastPlan:undefined;
  const from=dates[0]??inherited?.from??"";
  const to=dates[1]??(dates.length===1&&!/desde|a partir|since|from|以来/.test(s)?dates[0]:"")??"";
  const operator=(symbol?.[1]??(/inferior|menor|por debajo|below|under|低于/.test(s)?"<":">")) as Plan["operator"];
- return validatePlan(emptyPlan({metric,frequency,operation:op,countries:rank&&!matchedCountries.length?[]:countries,from:from||"",to:to||inherited?.to||"",scope,sort:/reduc|disminu|menor|menos|lowest|declin|decreas/.test(s)?"asc":"desc",operator:numeric?operator:inherited?.operator??">",threshold:numeric?Number(numeric.replace(",",".")):inherited?.threshold??null,chart:rank||/barra|bar chart/.test(s)?"bar":"line"}));
+ return validatePlan(emptyPlan({metric,frequency,operation:op,countries:rank&&selection.countries===null?[]:countries,from:from||"",to:to||inherited?.to||"",scope:selection.countries?.length?"":scope,sort:/reduc|disminu|menor|menos|lowest|declin|decreas/.test(s)?"asc":"desc",operator:numeric?operator:inherited?.operator??">",threshold:numeric?Number(numeric.replace(",",".")):inherited?.threshold??null,chart:rank||/barra|bar chart/.test(s)?"bar":"line"}));
+}
+/** Only bypass the model for explicitly specified, unambiguous factual requests.
+ *  More complex reasoning, follow-ups and unsupported operations still go to AI. */
+export function explicitDataPlan(question:string,context:Context,data:Dataset):Plan|null{
+ const s=norm(question).trim().replace(/^[¿¡]+/,"");
+ if(conceptual(s)||/\b(?:diferencia|difference|relacion|relationship|ratio|proporcion|porcentaje del|respecto a|vs[.]? el|desglos[ea]|breakdown)\b/.test(s))return null;
+ const matches=metricMatches(s);
+ // Specific terms contain general terms (e.g. IPC subyacente and IPC).
+ const keys=matches.filter(k=>!(k==="cpi"&&matches.includes("cpiCore"))&&!(k==="gdp"&&(matches.includes("gdpPerCapita")||matches.includes("nominalGDP")))&&!(k==="bondYield"&&matches.includes("riskPremium")));
+ const selection=resolveCountryContext(question,context,data);
+ if(keys.length===0&&context.lastPlan&&selection.followup&&selection.countries?.length&&/\b(?:anade|anadir|agrega|agregar|incluye|quita|elimina|excluye|add|remove|exclude|desde|hasta|entre|compar|mismos|estos)\b|加入|排除|比较/.test(s)){
+  if(selection.tooMany||selection.missingReference)return null;
+  return directPlan(question,context,data);
+ }
+ if(keys.length!==1)return null;
+ if(selection.tooMany||selection.missingReference)return null;
+ if(!selection.countries?.length&&!["global","index"].includes(METRICS[keys[0]].kind))return null;
+ // An actual date, a threshold, or an explicit data request is required.
+ if(!/\b20\d\d\b|valores?|datos?|cual(?:es)?|cuant[oa]s?|evolu|muestr|compar|histor|graf|ultimo|actual|super|inferior|when|what|how much|values?|data|show|compare|latest|history|trend|chart|above|below|exceed|数据|多少|变化|比较|历史|超过/.test(s))return null;
+ if(/\b(?:exportaciones|importaciones|exports|imports)\s+(?:de|of)\s+(?:maquinaria|coches|automoviles|combustibles|alimentos|petroleo|machinery|cars|fuel|food|oil)\b/.test(s))return null;
+ const plan=directPlan(question,context,data);
+ // Ambiguous month/quarter descriptions or more than two years must be interpreted by AI.
+ if(!plan||[...s.matchAll(/\b20\d\d\b/g)].length>2||/\b(?:primer|segundo|tercer|cuarto) trimestre\b/.test(s))return null;
+ return plan;
+}
+export function recoverDataPlan(remote:Plan|null,direct:Plan|null):Plan|null{
+ return direct&&(!remote||remote.operation==="explain"||remote.operation==="clarify")?direct:remote;
 }
 export type SummaryRow={name:string;key:string;period:string;value:number;source:Point["source"];start?:Point;end?:Point;count?:number};
 export type AnalysisResult={plan:Plan;series:ResultSeries[];rows:SummaryRow[];calendar:string[];comparisonPeriod?:string;missing:string[];external?:string;firstObserved:boolean;observations:number};
