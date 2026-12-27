@@ -44,3 +44,16 @@ describe("Validated external data endpoint",()=>{
   const e=env();e.AI.run.mockResolvedValue({response:emptyPlan({operation:"explain"})});expect((await worker.fetch(request(),e)).status).toBe(422);
  });
 });
+
+describe("Conversation constraints and grounded insight selection",()=>{
+ it("cannot add model-suggested countries to a locked comparison",async()=>{
+  const e=env();e.AI.run.mockResolvedValue({response:emptyPlan({metric:"unemployment",frequency:"M",countries:["ITA","DEU","FRA","CHN","USA"]})});
+  const r=new Request("https://worker.example/query",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({question:"Estos países, desempleo desde 2015",context:{metric:"unemployment",frequency:"M",countries:["CHN","USA"],period:"2025-12",lang:"es"},lockedCountries:["ITA","DEU","FRA"]})});
+  expect(await (await worker.fetch(r,e)).json()).toMatchObject({plan:{countries:["ITA","DEU","FRA"]}});
+ });
+ it("selects only existing observation IDs, never model-generated claims",async()=>{
+  const e={...env(),AI:{run:vi.fn(async()=>({response:{ids:["common_latest","invented","common_latest"]}}))}};
+  const r=new Request("https://worker.example/insights",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({question:"¿Qué destaca?",facts:[{id:"common_latest",text:"Periodo común: enero 2025"}]})});
+  expect(await (await worker.fetch(r,e)).json()).toEqual({ids:["common_latest"]});
+ });
+});

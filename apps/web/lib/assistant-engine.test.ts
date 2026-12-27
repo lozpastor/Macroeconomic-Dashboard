@@ -1,5 +1,5 @@
 import {describe,expect,it} from "vitest";
-import {directPlan,explicitDataPlan,recoverDataPlan,executePlan,resultCsv} from "./assistant-engine";
+import {directPlan,explicitDataPlan,recoverDataPlan,executePlan,resultCsv,resolveCountryContext,enforceCountryContext} from "./assistant-engine";
 import {emptyPlan,validatePlan,type Context} from "./assistant-contract";
 import type {CountryRow,Dataset} from "./dataset";
 import {readFileSync} from "node:fs";
@@ -73,5 +73,38 @@ describe("Explicit data queries and AI misclassification",()=>{
   const source=snapshot.countries.find(c=>c.iso3==="ESP")!.series.unemployment!.M!;
   expect(r.series[0].points.map(p=>p.value)).toEqual(r.calendar.map(p=>source[p]));
   console.log("Consulta exacta, España 2007:",r.series[0].points.map(p=>[p.period,p.value]));
+  const previous=emptyPlan({metric:"publicDebt",frequency:"A",countries:["ITA","DEU","FRA"],from:"2005"});
+  const followup=explicitDataPlan("Ahora haz una comparativa de estos paises con la tasa de desempleo desde 2015 hasta 2026",{...unrelated,countries:["USA","CHN"],lastPlan:previous},snapshot)!;
+  const comparison=executePlan(snapshot,followup,"es");
+  expect(comparison.series.map(s=>s.key).sort()).toEqual(["DEU","FRA","ITA"]);
+  expect(comparison.series.every(s=>s.points.length>0&&s.points[0].period.startsWith("2015"))).toBe(true);
+  console.log("Comparativa real:",comparison.series.map(s=>({country:s.name,first:s.points[0],last:s.points.at(-1)})));
+ });
+});
+
+describe("Conversation country continuity",()=>{
+ const france=country("FRA","FR","France",{unemployment:{M:{"2015-01":10,"2026-01":7}}});
+ const italy=country("ITA","IT","Italy",{unemployment:{M:{"2015-01":12,"2026-01":6}}});
+ const germany=country("DEU","DE","Germany",{unemployment:{M:{"2015-01":5,"2026-01":3}}});
+ const china=country("CHN","CN","China",{unemployment:{M:{"2015-01":4}}});
+ const usa=country("USA","US","United States",{unemployment:{M:{"2015-01":5}}});
+ const fixture={...data,countries:[france,italy,germany,china,usa,es]};
+ const previous=emptyPlan({metric:"publicDebt",frequency:"A",countries:["ITA","DEU","FRA"],from:"2010",to:"2025"});
+ const context:Context={metric:"gdp",frequency:"A",countries:["CHN","USA"],period:"2025",lang:"es",lastPlan:previous};
+ it("preserves Italy, Germany and France for the user's exact follow-up despite unrelated dashboard countries",()=>{
+  const question="Ahora haz una comparativa de estos paises con la tasa de desempleo desde 2015 hasta 2026";
+  const plan=explicitDataPlan(question,context,fixture)!;
+  expect(plan).toMatchObject({operation:"series",metric:"unemployment",frequency:"M",countries:["ITA","DEU","FRA"],from:"2015",to:"2026"});
+  expect(executePlan(fixture,plan,"es").series.map(s=>s.key).sort()).toEqual(["DEU","FRA","ITA"]);
+  const bad=emptyPlan({...plan,countries:["ITA","DEU","FRA","CHN","USA"]});
+  expect(enforceCountryContext(bad,resolveCountryContext(question,context,fixture))?.countries).toEqual(["ITA","DEU","FRA"]);
+ });
+ it("replaces explicit new selections, adds/removes only on user request, keeps periods, and rejects more than five",()=>{
+  expect(explicitDataPlan("Compara desempleo de China y Estados Unidos desde 2015",context,fixture)?.countries).toEqual(["CHN","USA"]);
+  expect(explicitDataPlan("Añade China",context,fixture)).toMatchObject({countries:["ITA","DEU","FRA","CHN"],from:"2010",to:"2025"});
+  expect(explicitDataPlan("Quita Francia",context,fixture)?.countries).toEqual(["ITA","DEU"]);
+  expect(resolveCountryContext("Añade China Estados Unidos y España",context,fixture).tooMany).toBe(true);
+  expect(resolveCountryContext("estos países",{...context,lastPlan:undefined,countries:[]},fixture).missingReference).toBe(true);
+  expect(resolveCountryContext("¿Qué países del mundo tienen mayor desempleo?",context,fixture).countries).toBeNull();
  });
 });
