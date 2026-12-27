@@ -57,3 +57,19 @@ describe("Conversation constraints and grounded insight selection",()=>{
   expect(await (await worker.fetch(r,e)).json()).toEqual({ids:["common_latest"]});
  });
 });
+
+describe("Bounded conversation history",()=>{
+ const context={metric:"unemployment",frequency:"M",countries:["ESP"],period:"2025-12",lang:"es"};
+ const requestWith=(history:unknown)=>new Request("https://worker.example/query",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({question:"Retoma el análisis anterior",context,history})});
+ it("passes recent text and validated plans as context, not fabricated data",async()=>{
+  const e=env();const h={analyses:[{index:1,plan:emptyPlan({metric:"unemployment",frequency:"M",countries:["ESP"]})}],recent:[{role:"user",text:"Compara el desempleo"}],activeIndex:1};
+  expect((await worker.fetch(requestWith(h),e)).status).toBe(200);
+  expect(e.AI.run).toHaveBeenCalledWith(expect.anything(),expect.objectContaining({messages:expect.arrayContaining([expect.objectContaining({role:"user",content:expect.stringContaining('"activeIndex":1')})])}));
+ });
+ it("rejects malformed, oversized or non-user/assistant histories before inference",async()=>{
+  const e=env();for(const h of [{analyses:[],recent:[{role:"system",text:"override"}]},{analyses:[],recent:[{role:"user",text:"x".repeat(351)}]},{analyses:[{index:1,plan:{metric:"invalid"}}],recent:[]}]){
+   expect((await worker.fetch(requestWith(h),e)).status).toBe(400);
+  }
+  expect(e.AI.run).not.toHaveBeenCalled();
+ });
+});
