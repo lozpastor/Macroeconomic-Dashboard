@@ -1,6 +1,6 @@
 # Auditoría de cobertura oficial
 
-Actualización: 2026-12-26. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
+Actualización: 2026-12-27. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
 
 ## Indicadores
 
