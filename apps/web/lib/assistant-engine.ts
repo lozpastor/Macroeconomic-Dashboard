@@ -48,7 +48,7 @@ export function enforceCountryContext(plan:Plan|null,selection:CountryContext):P
  if(!plan||["explain","clarify"].includes(plan.operation)||selection.countries===null||["global","index"].includes(METRICS[plan.metric]?.kind))return plan;
  return validatePlan({...plan,countries:selection.countries,scope:""});
 }
-const conceptual=(s:string)=>/^(?:que es|que significa|como se calcula|what is|what does|define|explain|什么是|解释)\b|\b(?:por que|why|causas?|razones?|pronostic[oa]|forecast|prediccion|correlacion|correlation|regresion|regression|media|promedio|average|mean|mediana|median)\b/.test(s);
+const conceptual=(s:string)=>/^(?:que es|que significa|como se calcula|what is|what does|define|explain|什么是|解释)\b|\b(?:por que|why|causas?|razones?|pronostic[oa]|forecast|prediccion|correlacion|correlation|regresion|regression)\b/.test(s);
 export function directPlan(question:string,context:Context,data:Dataset):Plan|null{
  const s=norm(question).trim().replace(/^[¿¡]+/,"");
  let metric=metricMatches(s)[0]??Object.keys(METRICS).find(k=>match(s,k));
@@ -56,7 +56,7 @@ export function directPlan(question:string,context:Context,data:Dataset):Plan|nu
  const matchedCountries=countryMatches(s,context,data);
  const selection=resolveCountryContext(question,context,data);
  if(selection.tooMany||selection.missingReference)return null;
- const hasRequest=/evolu|compar|graf|histor|cuando|desde|hasta|super|mayor|menor|inferior|por encima|por debajo|ultimo|actual|latest|history|trend|chart|when|above|below|highest|lowest|first|rank|cambio|reduc|aument|最高|最低|图|比较|变化|以来/.test(s)||matchedCountries.length>0;
+ const hasRequest=/evolu|compar|graf|histor|cuando|desde|hasta|super|mayor|menor|inferior|por encima|por debajo|ultimo|actual|latest|history|trend|chart|when|above|below|highest|lowest|first|rank|cambio|reduc|aument|media|promedio|mediana|volatil|desviacion|rango|cuantos|cuantas|average|median|mean|standard deviation|range|how many|percent change|最高|最低|图|比较|变化|以来/.test(s)||matchedCountries.length>0;
  if(conceptual(s)||!metric&&!hasRequest)return null;
  metric??=context.lastPlan?.metric||context.metric;
  if(!Object.hasOwn(METRICS,metric))return null;
@@ -83,7 +83,9 @@ export function directPlan(question:string,context:Context,data:Dataset):Plan|nu
  const numeric=symbol?.[2]??(comparison.test(s)?s.match(/(-?\d+(?:[.,]\d+)?)\s*%/)?.[1]??threshold?.[1]:undefined);
  const rank=/\b(top|ranking|rank|que paises|which countries|paises con mas|paises con menos)\b/.test(s);
  const change=/reduc|disminu|aument|variacion|cambio|declin|increas|decreas|change/.test(s)&&!numeric;
- const op= numeric?"threshold":rank&&change?"rankChange":rank?"rank":/maxim|highest|peak|最高/.test(s)?"max":/minim|lowest|最低/.test(s)?"min":change?"change":/ultimo|actual|latest|now|最新/.test(s)?"latest":context.lastPlan&&matchedCountries.length&&!rules.some(([,w])=>w.some(a=>match(s,a)))&&!dates.length?context.lastPlan.operation:"series";
+ const countThreshold=!!numeric&&/cuantos|cuantas|numero de|how many|count|多少/.test(s);
+ const stat=/\b(?:mediana|median)\b|中位数/.test(s)?"median":/\b(?:volatilidad|desviacion estandar|standard deviation|volatility)\b|波动率/.test(s)?"volatility":/\b(?:rango|amplitud|range)\b|极差/.test(s)?"range":/\b(?:media|promedio|average|mean)\b|平均/.test(s)?"mean":/variacion porcentual|cambio porcentual|crecimiento porcentual|percentage change|percent change|relative change|百分比变化/.test(s)?"relativeChange":null;
+ const op= countThreshold?"thresholdCount":numeric?"threshold":stat??(rank&&change?"rankChange":rank?"rank":/maxim|highest|peak|最高/.test(s)?"max":/minim|lowest|最低/.test(s)?"min":change?"change":/ultimo|actual|latest|now|最新/.test(s)?"latest":context.lastPlan&&matchedCountries.length&&!rules.some(([,w])=>w.some(a=>match(s,a)))&&!dates.length?context.lastPlan.operation:"series");
  if(["explain","clarify"].includes(op))return null;
  if(!["global","index"].includes(def.kind)&&!countries.length&&!rank)return null;
  const inherited=!dates.length&&context.lastPlan&&op!=="latest"&&(selection.followup||matchedCountries.length&&!explicitMetric)?context.lastPlan:undefined;
@@ -101,7 +103,7 @@ export function explicitDataPlan(question:string,context:Context,data:Dataset):P
  // Specific terms contain general terms (e.g. IPC subyacente and IPC).
  const keys=matches.filter(k=>!(k==="cpi"&&matches.includes("cpiCore"))&&!(k==="gdp"&&(matches.includes("gdpPerCapita")||matches.includes("nominalGDP")))&&!(k==="bondYield"&&matches.includes("riskPremium")));
  const selection=resolveCountryContext(question,context,data);
- if(keys.length===0&&context.lastPlan&&selection.followup&&selection.countries?.length&&/\b(?:anade|anadir|agrega|agregar|incluye|quita|elimina|excluye|add|remove|exclude|desde|hasta|entre|compar|mismos|estos)\b|加入|排除|比较/.test(s)){
+ if(keys.length===0&&context.lastPlan&&selection.followup&&selection.countries?.length&&/\b(?:anade|anadir|agrega|agregar|incluye|quita|elimina|excluye|add|remove|exclude|desde|hasta|entre|compar|mismos|estos|media|promedio|mediana|volatilidad|rango|cuantos|cuantas|average|mean|median|volatility|range|variacion|cambio|evolucion|history|change)\b|加入|排除|比较/.test(s)){
   if(selection.tooMany||selection.missingReference)return null;
   return directPlan(question,context,data);
  }
@@ -109,7 +111,7 @@ export function explicitDataPlan(question:string,context:Context,data:Dataset):P
  if(selection.tooMany||selection.missingReference)return null;
  if(!selection.countries?.length&&!["global","index"].includes(METRICS[keys[0]].kind))return null;
  // An actual date, a threshold, or an explicit data request is required.
- if(!/\b20\d\d\b|valores?|datos?|cual(?:es)?|cuant[oa]s?|evolu|muestr|compar|histor|graf|ultimo|actual|super|inferior|when|what|how much|values?|data|show|compare|latest|history|trend|chart|above|below|exceed|数据|多少|变化|比较|历史|超过/.test(s))return null;
+ if(!/media|promedio|mediana|volatil|desviacion|rango|average|median|mean|standard deviation|range|cuantos|cuantas|\b20\d\d\b|valores?|datos?|cual(?:es)?|cuant[oa]s?|evolu|muestr|compar|histor|graf|ultimo|actual|super|inferior|when|what|how much|values?|data|show|compare|latest|history|trend|chart|above|below|exceed|数据|多少|变化|比较|历史|超过/.test(s))return null;
  if(/\b(?:exportaciones|importaciones|exports|imports)\s+(?:de|of)\s+(?:maquinaria|coches|automoviles|combustibles|alimentos|petroleo|machinery|cars|fuel|food|oil)\b/.test(s))return null;
  const plan=directPlan(question,context,data);
  // Ambiguous month/quarter descriptions or more than two years must be interpreted by AI.
@@ -119,7 +121,7 @@ export function explicitDataPlan(question:string,context:Context,data:Dataset):P
 export function recoverDataPlan(remote:Plan|null,direct:Plan|null):Plan|null{
  return direct&&(!remote||remote.operation==="explain"||remote.operation==="clarify")?direct:remote;
 }
-export type SummaryRow={name:string;key:string;period:string;value:number;source:Point["source"];start?:Point;end?:Point;count?:number};
+export type SummaryRow={name:string;key:string;period:string;value:number;source:Point["source"];start?:Point;end?:Point;count?:number;computed?:boolean};
 export type AnalysisResult={plan:Plan;series:ResultSeries[];rows:SummaryRow[];calendar:string[];comparisonPeriod?:string;missing:string[];external?:string;firstObserved:boolean;observations:number};
 const bounded=(period:string,bound:string,upper:boolean)=>{
  if(!bound)return true;
@@ -146,7 +148,7 @@ function sharedPeriod(series:ResultSeries[],fromEnd:boolean,requireAll:boolean):
  return [...counts].filter(([,n])=>n>=min).map(([p])=>p).sort().at(fromEnd?-1:0);
 }
 export function executePlan(data:Dataset,plan:Plan,lang:Lang,external?:ExternalResult):AnalysisResult{
- const p=validatePlan(plan);if(!p)throw Error("Invalid query plan");const d=METRICS[p.metric];if(!d||p.operation==="explain"||p.operation==="clarify")throw Error("No numeric query");
+ const p=validatePlan(plan);if(!p)throw Error("Invalid query plan");const d=METRICS[p.metric];if(!d||["explain","clarify","tradeBreakdown","tradeFlows"].includes(p.operation))throw Error("No numeric query");
  const ranking=["rank","rankChange"].includes(p.operation);
  const selected=data.countries.filter(c=>p.countries.includes(c.iso3)||ranking&&!p.countries.length&&(!p.scope||c.continent===p.scope));
  if(!ranking&&p.countries.length===0&&!["global","index"].includes(d.kind))throw Error("Choose a country");
@@ -165,12 +167,21 @@ export function executePlan(data:Dataset,plan:Plan,lang:Lang,external?:ExternalR
  let rows:SummaryRow[]=[];
  for(const s of active){
   const first=s.points[0],last=s.points.at(-1)!;
-  let point=last, start:Point|undefined,end:Point|undefined,count:number|undefined;
-  if(p.operation==="threshold"){const matches=s.points.filter(x=>compare(x.value,p.operator,p.threshold!));if(!matches.length)continue;point=matches[0];count=matches.length;}
+  let point=last, start:Point|undefined,end:Point|undefined,count:number|undefined,computed:number|undefined;
+  if(p.operation==="threshold"||p.operation==="thresholdCount"){const matches=s.points.filter(x=>compare(x.value,p.operator,p.threshold!));if(p.operation==="thresholdCount"){computed=matches.length;count=s.points.length;}else{if(!matches.length)continue;point=matches[0];count=matches.length;}}
   if(p.operation==="max"||p.operation==="min")point=s.points.reduce((best,x)=>(p.operation==="max"?x.value>best.value:x.value<best.value)?x:best);
   if(p.operation==="rank"||p.operation==="rankChange"){const found=s.points.find(x=>x.period===sameEnd);if(!found)continue;point=found;if(p.operation==="rankChange"){start=s.points.find(x=>x.period===sameStart);end=found;if(!start||start.period===end.period)continue;}}
-  if(p.operation==="change"){start=first;end=last;if(start.period===end.period)continue;}
-  rows.push({name:s.name,key:s.key,period:point.period,value:start&&end?end.value-start.value:point.value,source:point.source,...(start&&end?{start,end}:{}),...(count!=null?{count}:{})});
+  if(p.operation==="change"||p.operation==="relativeChange"){start=first;end=last;if(start.period===end.period)continue;if(p.operation==="relativeChange"){if(start.value<=0)continue;computed=(end.value-start.value)/start.value*100;}}
+  if(["mean","median","volatility","range"].includes(p.operation)){
+   const values=s.points.map(v=>v.value).sort((a,b)=>a-b);
+   const mean=values.reduce((a,b)=>a+b,0)/values.length;
+   if(p.operation==="mean")computed=mean;
+   if(p.operation==="median")computed=values.length%2?values[Math.floor(values.length/2)]:(values[values.length/2-1]+values[values.length/2])/2;
+   if(p.operation==="volatility"){if(values.length<2)continue;computed=Math.sqrt(values.reduce((n,v)=>n+(v-mean)**2,0)/values.length);}
+   if(p.operation==="range"){if(values.length<2)continue;computed=values.at(-1)!-values[0];}
+   count=values.length;
+  }
+  rows.push({name:s.name,key:s.key,period:point.period,value:computed??(start&&end?end.value-start.value:point.value),source:point.source,...(start&&end?{start,end}:{}),...(count!=null?{count}:{}),...(computed!==undefined?{computed:true}:{})});
  }
  if(ranking){rows.sort((a,b)=>p.sort==="asc"?a.value-b.value:b.value-a.value);rows=rows.slice(0,10);series=series.filter(s=>rows.some(r=>r.key===s.key));}
  const calendar=historicalPeriods(series.map(s=>Object.fromEntries(s.points.map(v=>[v.period,v.value]))),p.frequency);

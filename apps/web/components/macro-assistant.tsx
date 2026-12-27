@@ -3,6 +3,9 @@ import {useEffect,useRef,useState} from "react";
 import {Bot,ChartNoAxesCombined,ChevronDown,Download,Info,LoaderCircle,Send,Trash2,X} from "lucide-react";
 import type {EChartsOption} from "echarts";
 import {Chart} from "./chart";
+import {TradeBreakdownAnswer} from "./assistant-trade-breakdown";
+import {tradeIntent,buildTradeBreakdown,executeTradeFlows,tradeTopCategories,type TradeBreakdownResult} from "@/lib/assistant-trade";
+import {suggestedQuestions,isCausalQuestion,causalHypotheses} from "@/lib/assistant-suggestions";
 import {SourceInfo} from "./source-info";
 import {METRICS,validatePlan,type Context,type ExternalResult,type Lang,type Plan} from "@/lib/assistant-contract";
 import {directPlan,explicitDataPlan,recoverDataPlan,executePlan,resultCsv,resolveCountryContext,enforceCountryContext,mentionedMetric,type AnalysisResult} from "@/lib/assistant-engine";
@@ -16,7 +19,7 @@ const copy={
  zh:{insightTitle:"图表结论",deepTitle:"数据分析",insightHint:"可以继续询问此图表的详细分析。",chatScope:"对话中的国家",choosePrevious:"没有已确定国家的上一项比较，请指定要比较的国家。",tooMany:"最多比较五个国家，请选择保留的国家。",noInsights:"该图表区间没有可分析的观测值。",title:"Macro AI",sub:"宏观经济助手",open:"打开助手",close:"关闭助手",clear:"新对话",input:"询问有关经济的问题…",send:"发送",welcome:"您想分析什么？",intro:"查询官方数据、比较国家、查找极值或变化。",context:"当前上下文",local:"直接查询 · AI 未连接",ready:"可核实数据查询",direct:"直接查询 · 不消耗 AI 配额",ai:"AI · 可核实数据",fallback:"直接查询：AI 不可用或达到限额。",loading:"正在查询数据…",unavailable:"无法理解查询。请指定国家、指标和时间。",externalFail:"外部数据源暂时不可用。",empty:"没有符合查询的观测值。",matches:"首次满足条件的观测值",first:"首次观测值不一定是历史上第一次，也不表示持续满足条件。",latest:"最新观测值",series:"区间内最后观测值",min:"最小观测值",max:"最大观测值",change:"起止观测值的变化",rank:"同一时期排名",rankChange:"共同起止时期的变化排名",period:"时期",country:"国家",value:"数值",source:"来源",missing:"缺少数据",chart:"图表",line:"折线",bar:"柱状",table:"查看数据",hide:"隐藏数据",csv:"下载 CSV",concept:"AI 的一般解释，不是数据查询。",external:"世界银行外部查询",dataDate:"数据更新时间",note:"仅使用可用观测值，保留缺失。金额为美元，除非另有说明。",rows:"观测值",limited:"预览 25 条观测值，下载 CSV 查看全部。",error:"无法完成查询。",scope:"排名最多显示 10 个国家。",start:"起点",end:"终点",rate:"查询限额确保服务免费。",noMatch:"区间内没有达到阈值的观测值。",selectCountry:"请选择或输入国家。",suggest:["西班牙失业率何时超过10%？","比较西班牙和德国自2005年以来的政府债务。","中国和美国出口如何变化？"]}
 };
 const endpoint=(process.env.NEXT_PUBLIC_MACRO_AI_URL??"").replace(/\/+$/,"");
-type Message={role:"user"|"assistant";text?:string;result?:AnalysisResult;insight?:{report:InsightReport;facts:InsightFact[]};mode?:"ai"|"direct"|"fallback"|"concept"};
+type Message={role:"user"|"assistant";text?:string;result?:AnalysisResult;breakdown?:TradeBreakdownResult;flows?:AnalysisResult[];hypothesis?:string;insight?:{report:InsightReport;facts:InsightFact[]};mode?:"ai"|"direct"|"fallback"|"concept"};
 const inputClass="rounded-md border border-stone-300 bg-white px-2 py-1 text-xs text-stone-700";
 function valueText(value:number,unit:string,lang:Lang,compact=false){
  const n=new Intl.NumberFormat(lang,{maximumFractionDigits:2,...(compact&&Math.abs(value)>=1e5?{notation:"compact" as const}:{})}).format(value);
@@ -26,9 +29,10 @@ function Answer({result,lang}:{result:AnalysisResult;lang:Lang}){
  const t=copy[lang],p=result.plan,def=METRICS[p.metric],ranking=p.operation==="rank"||p.operation==="rankChange";
  const shortSeries=p.operation==="series"&&result.observations>1&&result.observations<=25;
  const [chart,setChart]=useState<"line"|"bar">(ranking?"bar":p.chart),[table,setTable]=useState(shortSeries);
- const heading=p.operation==="threshold"?t.matches:p.operation==="latest"?t.latest:p.operation==="series"?t.series:p.operation==="min"?t.min:p.operation==="max"?t.max:p.operation==="change"?t.change:p.operation==="rank"?t.rank:t.rankChange;
+ const statNames:Record<string,string[]>={mean:["Media aritmética","Arithmetic mean","算术平均值"],median:["Mediana","Median","中位数"],volatility:["Desviación estándar poblacional","Population standard deviation","总体标准差"],range:["Rango máximo − mínimo","Range max − min","极差"],relativeChange:["Variación porcentual","Percentage change","百分比变化"],thresholdCount:["Periodos que cumplen el umbral","Periods meeting the threshold","符合阈值的时期"]};
+ const heading=statNames[p.operation]?.[lang==="es"?0:lang==="en"?1:2]??(p.operation==="threshold"?t.matches:p.operation==="latest"?t.latest:p.operation==="series"?t.series:p.operation==="min"?t.min:p.operation==="max"?t.max:p.operation==="change"?t.change:p.operation==="rank"?t.rank:t.rankChange);
  const change=p.operation==="change"||p.operation==="rankChange";
- const unit=change&&(def.unit==="%"||def.unit==="% GDP")?"pp":def.unit;
+ const unit=p.operation==="relativeChange"?"%":p.operation==="thresholdCount"?"":(change||p.operation==="volatility"||p.operation==="range")&&(def.unit==="%"||def.unit==="% GDP")?"pp":def.unit;
  const allPoints=result.series.flatMap(s=>s.points.map(v=>({name:s.name,...v}))).sort((a,b)=>a.period.localeCompare(b.period)||a.name.localeCompare(b.name));
  const preview=shortSeries?allPoints:allPoints.slice(-25).reverse();
  const seriesMaps=result.series.map(s=>new Map(s.points.map(v=>[v.period,v])));
@@ -38,7 +42,7 @@ function Answer({result,lang}:{result:AnalysisResult;lang:Lang}){
   xAxis:{type:"category",data:result.calendar,axisLabel:{hideOverlap:true,fontSize:10}},
   yAxis:{type:"value",axisLabel:{formatter:v=>valueText(Number(v),def.unit,lang,true),fontSize:10},splitLine:{lineStyle:{color:"#e7e5e4",type:"dashed"}}},
   tooltip:{trigger:"axis",renderMode:"richText",confine:true,formatter:(raw:unknown)=>{const a=raw as {dataIndex:number}[];const date=result.calendar[a[0]?.dataIndex];return date?[date,...result.series.map((s,i)=>{const q=seriesMaps[i].get(date);return s.name+": "+(q?valueText(q.value,def.unit,lang)+" · "+q.source.name:t.missing);})].join("\n"):"";}},
-  series:result.series.map((s,i)=>({name:s.name,type:chart,connectNulls:false,showSymbol:result.calendar.length<45,symbolSize:4,barMaxWidth:18,data:result.calendar.map(k=>seriesMaps[i].get(k)?.value??null),...(p.operation==="threshold"&&p.threshold!=null&&i===0?{markLine:{silent:true,symbol:"none",lineStyle:{color:"#b74444",type:"dashed"},data:[{yAxis:p.threshold}]}}:{})})) as EChartsOption["series"]
+  series:result.series.map((s,i)=>({name:s.name,type:chart,connectNulls:false,showSymbol:result.calendar.length<45,symbolSize:4,barMaxWidth:18,data:result.calendar.map(k=>seriesMaps[i].get(k)?.value??null),...(["threshold","thresholdCount"].includes(p.operation)&&p.threshold!=null&&i===0?{markLine:{silent:true,symbol:"none",lineStyle:{color:"#b74444",type:"dashed"},data:[{yAxis:p.threshold}]}}:{})})) as EChartsOption["series"]
  };
  const sources=[...new Map(allPoints.map(q=>[q.source.name+"|"+q.source.url,q.source])).values()];
  const insights=buildInsights(result,lang);
@@ -46,7 +50,7 @@ function Answer({result,lang}:{result:AnalysisResult;lang:Lang}){
  return <div className="space-y-3">
   <div><h3 className="text-sm font-semibold text-stone-900">{def.label[lang]}</h3><p className="mt-1 text-xs text-stone-500">{heading}{result.comparisonPeriod?" · "+result.comparisonPeriod:""}{p.operation==="series"&&result.observations>0?" · "+result.observations+" "+t.rows:""}</p></div>
   {!result.rows.length?<p className="text-sm text-stone-600">{p.operation==="threshold"?t.noMatch:t.empty}</p>:<div className="divide-y divide-stone-100 rounded-md border border-stone-200 bg-white">
-   {result.rows.map(r=><div key={r.key} className="flex items-start justify-between gap-2 p-2.5"><div><p className="text-xs font-medium text-stone-800">{r.name}</p><p className="text-[11px] text-stone-500">{r.start&&r.end?r.start.period+" → "+r.end.period:r.period}{r.count!=null?" · "+r.count+" "+t.rows:""}</p>{r.start&&r.end&&<p className="text-[11px] text-stone-500">{valueText(r.start.value,def.unit,lang)} → {valueText(r.end.value,def.unit,lang)}</p>}</div><div className="flex items-center gap-1"><span className="font-serif text-lg tabular-nums text-stone-900">{valueText(r.value,unit,lang)}</span><SourceInfo {...r.source} label={t.source}/>{r.start&&r.start.source.url!==r.source.url&&<SourceInfo {...r.start.source} label={t.start+" · "+t.source}/>}</div></div>)}
+   {result.rows.map(r=><div key={r.key} className="flex items-start justify-between gap-2 p-2.5"><div><p className="text-xs font-medium text-stone-800">{r.name}</p><p className="text-[11px] text-stone-500">{r.start&&r.end?r.start.period+" → "+r.end.period:r.period}{r.count!=null?" · "+r.count+" "+t.rows:""}</p>{r.start&&r.end&&<p className="text-[11px] text-stone-500">{valueText(r.start.value,def.unit,lang)} → {valueText(r.end.value,def.unit,lang)}</p>}</div><div className="flex items-center gap-1"><span className="font-serif text-lg tabular-nums text-stone-900">{valueText(r.value,unit,lang)}</span>{!r.computed&&<SourceInfo {...r.source} label={t.source}/>}{!r.computed&&r.start&&r.start.source.url!==r.source.url&&<SourceInfo {...r.start.source} label={t.start+" · "+t.source}/>}</div></div>)}
   </div>}
   {p.operation==="threshold"&&<p className="text-xs text-stone-500">{t.first}</p>}
   {result.missing.length>0&&<p className="text-xs text-stone-500">{t.missing}: {result.missing.join(", ")}</p>}
@@ -68,6 +72,7 @@ function InsightAnswer({report,facts,lang}:{report:InsightReport;facts:InsightFa
 export function MacroAssistant({data,context}:{data:Dataset|null;context:Context}){
  const lang=context.lang,t=copy[lang];
  const [open,setOpen]=useState(false),[input,setInput]=useState(""),[messages,setMessages]=useState<Message[]>([]),[busy,setBusy]=useState(false);
+ const [lastBreakdown,setLastBreakdown]=useState<TradeBreakdownResult>(),[lastFlows,setLastFlows]=useState<AnalysisResult[]>();
  const [lastPlan,setLastPlan]=useState<Plan|undefined>(),[lastResult,setLastResult]=useState<AnalysisResult|undefined>(),[connected,setConnected]=useState<boolean|null>(endpoint?null:false);
  const scroll=useRef<HTMLDivElement>(null),inputRef=useRef<HTMLTextAreaElement>(null),trigger=useRef<HTMLButtonElement>(null),abort=useRef<AbortController|null>(null);
  useEffect(()=>{if(open)inputRef.current?.focus();},[open]);
@@ -77,16 +82,27 @@ export function MacroAssistant({data,context}:{data:Dataset|null;context:Context
  const names=context.countries.map(k=>data?.countries.find(c=>c.iso3===k)).filter(Boolean).map(c=>countryDisplayName(c!,lang));
  const currentMetric=METRICS[context.metric]?.label[lang]??context.metric;
  const chatNames=lastPlan?.countries.map(k=>data?.countries.find(c=>c.iso3===k)).filter(Boolean).map(c=>countryDisplayName(c!,lang))??[];
- function clear(){abort.current?.abort();abort.current=null;setMessages([]);setLastPlan(undefined);setLastResult(undefined);setInput("");setBusy(false);inputRef.current?.focus();}
+ function clear(){abort.current?.abort();abort.current=null;setMessages([]);setLastPlan(undefined);setLastResult(undefined);setLastBreakdown(undefined);setLastFlows(undefined);setInput("");setBusy(false);inputRef.current?.focus();}
  async function send(question:string){
   const q=question.trim();if(!q||q.length>600||busy||!data)return;
   setInput("");setMessages(m=>[...m,{role:"user",text:q}]);setBusy(true);
   const controller=new AbortController();abort.current=controller;
-  const ctx={...context,lastPlan};const selection=resolveCountryContext(q,ctx,data);const explicit=explicitDataPlan(q,ctx,data);let plan:Plan|null=explicit,external:ExternalResult|undefined,mode:Message["mode"]="direct";
+  const ctx={...context,lastPlan};const selection=resolveCountryContext(q,ctx,data);const trade=tradeIntent(q,ctx,data);const causal=isCausalQuestion(q);const explicit=explicitDataPlan(q,ctx,data);let plan:Plan|null=trade.kind==="plan"?trade.plan:explicit,external:ExternalResult|undefined,mode:Message["mode"]="direct";
   try{
    if(selection.tooMany||selection.missingReference){setMessages(m=>[...m,{role:"assistant",text:selection.tooMany?t.tooMany:t.choosePrevious,mode:"direct"}]);return;}
+   if(trade.kind==="unsupportedPeriod"||trade.kind==="country"){setMessages(m=>[...m,{role:"assistant",text:trade.kind==="country"?t.selectCountry:lang==="es"?"El desglose por productos solo está disponible con frecuencia anual.":lang==="en"?"Product categories are only available annually.":"商品分类仅提供年度数据。",mode:"direct"}]);return;}
+   if(lastBreakdown&&(trade.kind==="none"||/peso|lider|largest|leading|占比/.test(q.toLowerCase())&&!/desglos|compar|breakdown|compare/.test(q.toLowerCase()))&&(isInsightRequest(q)||causal||/peso|lider|largest|leading|占比/.test(q.toLowerCase()))){
+    const year=q.match(/\b20\d\d\b/)?.[0]??lastBreakdown.defaultYear;
+    const selected=selection.countries?{...lastBreakdown,countries:lastBreakdown.countries.filter(c=>selection.countries!.includes(c.iso3))}:lastBreakdown;
+    const facts=tradeTopCategories(selected,year,lang);
+    setMessages(m=>[...m,{role:"assistant",text:facts.length?year+"\n"+facts.map(f=>f.text).join("\n"):t.noInsights,hypothesis:causal?causalHypotheses(lastBreakdown.plan.metric,lang):undefined,mode:"direct"}]);return;
+   }
+   if(lastFlows&&trade.kind==="none"&&(isInsightRequest(q)||causal)){
+    const reports=lastFlows.map(r=>buildInsights(r,lang,q));
+    setMessages(m=>[...m,{role:"assistant",text:reports.map(r=>r.context+"\n"+selectInsightFacts(r,q).map(f=>f.text).join("\n")).join("\n\n"),hypothesis:causal?causalHypotheses("tradeBoth",lang):undefined,mode:"direct"}]);return;
+   }
    // Follow-up explanations analyze exactly the previous chart, not a fresh invented query.
-   if(lastResult&&isInsightRequest(q)&&(!mentionedMetric(q)||mentionedMetric(q)===lastResult.plan.metric||explicit?.metric===lastResult.plan.metric)&&(!selection.countries||selection.countries.every(k=>lastResult.series.some(s=>s.key===k)))){
+   if(trade.kind==="none"&&lastResult&&(isInsightRequest(q)||causal)&&(!mentionedMetric(q)||mentionedMetric(q)===lastResult.plan.metric||explicit?.metric===lastResult.plan.metric)&&(!selection.countries||selection.countries.every(k=>lastResult.series.some(s=>s.key===k)))){
     const filtered=selection.countries?.length?{...lastResult,series:lastResult.series.filter(s=>selection.countries!.includes(s.key)),rows:lastResult.rows.filter(r=>selection.countries!.includes(r.key))}:lastResult;
     const report=buildInsights(filtered,lang,q);let facts=selectInsightFacts(report,q);
     if(endpoint&&facts.length>0){
@@ -102,8 +118,10 @@ export function MacroAssistant({data,context}:{data:Dataset|null;context:Context
       mode="ai";setConnected(true);
      }catch{if(controller.signal.aborted)return;mode="direct";}
     }
-    if(!controller.signal.aborted)setMessages(m=>[...m,{role:"assistant",insight:{report,facts},mode}]);return;
+    if(!controller.signal.aborted)setMessages(m=>[...m,{role:"assistant",insight:{report,facts},hypothesis:causal?causalHypotheses(filtered.plan.metric,lang):undefined,mode}]);return;
    }
+   if(!plan&&causal&&mentionedMetric(q)){plan=explicitDataPlan(q.replace(/por qu[eé]|causas?|razones?|why|causes?|factores|factors/gi,"datos"),ctx,data);}
+   if(!plan&&/correlaci[oó]n|correlation|regresi[oó]n|regression|pron[oó]stico|forecast|predicci[oó]n|previsi[oó]n/i.test(q)){setMessages(m=>[...m,{role:"assistant",text:lang==="es"?"Esta operación estadística todavía no está disponible como cálculo verificable. Puedo mostrar las series históricas por separado; no estimaré una correlación, regresión o previsión sin calcularla.":lang==="en"?"This statistical operation is not yet available as a verified calculation. I can show historical series separately; I will not invent correlations, regressions or forecasts.":"此统计操作尚不可进行可核实的计算。可以分别展示历史序列，不会编造相关性、回归或预测。",mode:"direct"}]);return;}
    if(!plan&&endpoint){
     try{
      const r=await fetch(endpoint+"/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question:q,context:ctx,lockedCountries:selection.countries?.length?selection.countries:undefined}),signal:AbortSignal.any([controller.signal,AbortSignal.timeout(25000)])});
@@ -130,8 +148,16 @@ export function MacroAssistant({data,context}:{data:Dataset|null;context:Context
    if(plan.operation==="explain"||plan.operation==="clarify"){const message=plan.message||t.unavailable,replyMode=plan.operation==="explain"&&!!plan.message.trim()?"concept":mode;setMessages(m=>[...m,{role:"assistant",text:message,mode:replyMode}]);return;}
    if(METRICS[plan.metric]?.kind==="external"&&!external){setMessages(m=>[...m,{role:"assistant",text:t.externalFail,mode}]);return;}
    if(!plan.countries.length&&!["rank","rankChange"].includes(plan.operation)&&!["global","index"].includes(METRICS[plan.metric].kind)){setMessages(m=>[...m,{role:"assistant",text:t.selectCountry,mode}]);return;}
+   if(plan.operation==="tradeBreakdown"){
+    const breakdown=buildTradeBreakdown(data,plan,lang,(trade.kind==="plan"?trade.category:"")||lastBreakdown?.initialCategory||"");
+    setLastPlan(plan);setLastResult(undefined);setLastFlows(undefined);setLastBreakdown(breakdown);setMessages(m=>[...m,{role:"assistant",breakdown,mode}]);return;
+   }
+   if(plan.operation==="tradeFlows"){
+    const flows=executeTradeFlows(data,plan,lang);
+    setLastPlan(plan);setLastResult(undefined);setLastBreakdown(undefined);setLastFlows(flows);setMessages(m=>[...m,{role:"assistant",flows,mode}]);return;
+   }
    const result=executePlan(data,plan,lang,external);
-   setLastPlan(result.plan);setLastResult(result);setMessages(m=>[...m,{role:"assistant",result,mode}]);
+   setLastPlan(result.plan);setLastResult(result);setLastBreakdown(undefined);setLastFlows(undefined);setMessages(m=>[...m,{role:"assistant",result,hypothesis:causal?causalHypotheses(result.plan.metric,lang):undefined,mode}]);
   }catch{if(!controller.signal.aborted)setMessages(m=>[...m,{role:"assistant",text:t.error,mode}]);}
   finally{if(abort.current===controller){setBusy(false);abort.current=null;}}
  }
@@ -142,7 +168,7 @@ export function MacroAssistant({data,context}:{data:Dataset|null;context:Context
    <div className="border-b border-stone-200 bg-white px-4 py-2 text-xs"><p className="font-medium text-stone-500">{t.context}</p><p className="truncate text-stone-800" title={[currentMetric,...names].join(" · ")}>{[currentMetric,...names,context.period].filter(Boolean).join(" · ")}</p>{chatNames.length>0&&<p className="mt-1 truncate text-[#234c3a]" title={chatNames.join(" · ")}>{t.chatScope}: {chatNames.join(" · ")}</p>}</div>
    <div ref={scroll} role="log" aria-live="polite" className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
     {!messages.length&&<div className="pt-6"><ChartNoAxesCombined size={25} className="mb-3 text-[#234c3a]"/><h3 className="font-serif text-2xl text-stone-900">{t.welcome}</h3><p className="mt-2 text-sm leading-relaxed text-stone-600">{t.intro}</p><div className="mt-5 space-y-2">{t.suggest.map(s=><button key={s} onClick={()=>send(s)} disabled={!data||busy} className="block w-full rounded-md border border-stone-200 bg-white p-3 text-left text-sm text-stone-700 transition hover:border-[#709084] disabled:opacity-50">{s}</button>)}</div></div>}
-    {messages.map((m,i)=>m.role==="user"?<div key={i} className="ml-8 rounded-xl rounded-br-sm bg-[#234c3a] px-3 py-2.5 text-sm text-white">{m.text}</div>:<div key={i} className="mr-1 rounded-xl rounded-tl-sm border border-stone-200 bg-white/70 p-3">{m.mode==="fallback"&&<p className="mb-2 text-xs text-amber-700">{t.fallback}</p>}{m.mode==="direct"&&m.result&&<p className="mb-2 text-xs text-stone-500">{t.direct}</p>}{m.mode==="concept"&&<p className="mb-1 text-xs text-stone-500">{t.concept}</p>}{m.result?<Answer result={m.result} lang={lang}/>:m.insight?<InsightAnswer {...m.insight} lang={lang}/>:<p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">{m.text}</p>}</div>)}
+    {messages.map((m,i)=>m.role==="user"?<div key={i} className="ml-8 rounded-xl rounded-br-sm bg-[#234c3a] px-3 py-2.5 text-sm text-white">{m.text}</div>:<div key={i} className="mr-1 rounded-xl rounded-tl-sm border border-stone-200 bg-white/70 p-3">{m.mode==="fallback"&&<p className="mb-2 text-xs text-amber-700">{t.fallback}</p>}{m.mode==="direct"&&(m.result||m.breakdown||m.flows)&&<p className="mb-2 text-xs text-stone-500">{t.direct}</p>}{m.mode==="concept"&&<p className="mb-1 text-xs text-stone-500">{t.concept}</p>}{m.breakdown?<TradeBreakdownAnswer result={m.breakdown} lang={lang} onSelection={(year,category)=>setLastBreakdown(prev=>prev?.plan===m.breakdown?.plan?{...prev!,defaultYear:year,initialCategory:category}:prev)}/>:m.flows?<div className="space-y-5">{m.flows.map(r=><Answer key={r.plan.metric} result={r} lang={lang}/>)}</div>:m.result?<Answer result={m.result} lang={lang}/>:m.insight?<InsightAnswer {...m.insight} lang={lang}/>:<p className="whitespace-pre-wrap text-sm leading-relaxed text-stone-700">{m.text}</p>}{m.hypothesis&&<p className="mt-3 rounded bg-amber-50 p-3 text-xs leading-relaxed text-stone-700">{m.hypothesis}</p>}{i===messages.length-1&&!busy&&<div className="mt-4 border-t border-stone-200 pt-3 space-y-1.5"><p className="text-xs font-semibold text-stone-600">{lang==="es"?"Siguientes análisis":lang==="en"?"Suggested next analyses":"推荐后续分析"}</p>{suggestedQuestions(lang,lastPlan,lastResult,lastBreakdown).map(q=><button type="button" className="block w-full rounded-md border border-stone-200 bg-white p-2 text-left text-xs text-[#234c3a] hover:border-[#709084]" key={q} onClick={()=>send(q)}>{q}</button>)}</div>}</div>)}
     {busy&&<div className="flex items-center gap-2 text-sm text-stone-500"><LoaderCircle className="animate-spin" size={16}/>{t.loading}</div>}
    </div>
    <footer className="border-t border-stone-200 bg-white p-3"><form onSubmit={e=>{e.preventDefault();void send(input);}} className="flex items-end gap-2 rounded-lg border border-stone-300 bg-white p-2 focus-within:ring-1 focus-within:ring-[#234c3a]"><textarea ref={inputRef} rows={2} maxLength={600} value={input} onChange={e=>setInput(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();void send(input);}}} aria-label={t.input} placeholder={t.input} className="min-h-[40px] flex-1 resize-none bg-transparent p-1 text-sm text-stone-800 outline-none" disabled={!data}/><button type="submit" aria-label={t.send} disabled={!input.trim()||busy||!data} className="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-[#234c3a] text-white disabled:opacity-40"><Send size={16}/></button></form><p className="mt-2 flex items-center gap-1 text-[11px] text-stone-500"><Info size={12}/>{t.rate}{data?" · "+t.dataDate+" "+data.updatedAt:""}</p></footer>

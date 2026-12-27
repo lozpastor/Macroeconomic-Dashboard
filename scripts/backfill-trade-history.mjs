@@ -153,6 +153,20 @@ if(usaCache){
  // Always check latest US releases/revisions, then fill its older gaps first.
  const usYears=[maxYear,maxYear-1,...range(2005,maxYear-2).reverse().filter(y=>!snap.records.USA?.[y]?.exports||!snap.records.USA?.[y]?.imports)];
  for(const year of usYears){if(limited||attempts>=Math.max(1,Math.floor(budget/2)))break;await fetchYear("USA",year,842);}
+ // Give economies without any published two-flow breakdown a dedicated share
+ // of the daily budget. The stable queue visits recent years across every
+ // reporter before retrying unavailable observations, without starving history.
+ const coverageTasks=tasks.filter(([,year])=>year>=maxYear-2);
+ const hasBoth=r=>Object.keys(r?.exports?.categories??{}).length>0&&Object.keys(r?.imports?.categories??{}).length>0;
+ const hasCoverage=iso=>hasBoth(countries.get(iso)?.trade)||Object.values(snap.records[iso]??{}).some(hasBoth);
+ const coverageLimit=attempts+Math.ceil((budget-attempts)*0.7);
+ let coverageScanned=0;
+ while(!limited&&coverageTasks.length&&coverageScanned<coverageTasks.length&&attempts<coverageLimit){
+  const pos=(snap.coverageCursor??0)%coverageTasks.length,[iso,year,code]=coverageTasks[pos];coverageScanned++;
+  if(iso==="USA"||hasCoverage(iso)){snap.coverageCursor=pos+1;continue;}
+  await fetchYear(iso,year,code);
+  if(!limited)snap.coverageCursor=pos+1;
+ }
  while(!limited&&tasks.length&&scanned<tasks.length&&attempts<budget){
   const pos=(snap.cursor??0)%tasks.length,[iso,year,code]=tasks[pos];scanned++;
   const r=snap.records[iso]?.[year];
@@ -161,7 +175,7 @@ if(usaCache){
   await fetchYear(iso,year,code);
   if(!limited)snap.cursor=pos+1;
  }
- console.log("Comtrade requests",attempts,"cursor",snap.cursor);
+ console.log("Comtrade requests",attempts,"cursor",snap.cursor,"coverage cursor",snap.coverageCursor??0);
 }
 snap.updatedAt=new Date().toISOString().slice(0,10);
 if(Object.keys(snap.records).length)await writeFile(file,JSON.stringify(snap)+"\n");

@@ -18,6 +18,7 @@ export const METRICS:Record<string,Definition>={
  riskPremium:def("Prima de riesgo frente a Alemania","Bond spread vs Germany","相对德国利差","pp",["M"]),
  countryRisk:def("Riesgo país frente a Alemania","Country spread vs Germany","国家利差","pp",["M"]),
  exports:def("Exportaciones de bienes y servicios","Goods and services exports","货物与服务出口","USD",["A"],"trade"),
+ tradeBoth:def("Exportaciones e importaciones","Exports and imports","出口与进口","USD",["A"],"trade"),
  imports:def("Importaciones de bienes y servicios","Goods and services imports","货物与服务进口","USD",["A"],"trade"),
  balanceValue:def("Balanza comercial (valor)","Trade balance (value)","贸易差额","USD",["A"],"trade"),
  tradeBalance:def("Balanza comercial (% PIB)","Trade balance (% GDP)","贸易差额占GDP","% GDP",["A"],"trade"),
@@ -38,7 +39,7 @@ for(const [key,es,en,zh] of [["food","Alimentación","Food","食品"],["minerals
  for(const flow of ["exports","imports"])METRICS[key+"_"+flow]=def((flow==="exports"?"Exportaciones":"Importaciones")+" · "+es,(flow==="exports"?"Exports":"Imports")+" · "+en,(flow==="exports"?"出口":"进口")+" · "+zh,"USD",["A"],"product");
 }
 for(const [key,label] of [["sp500","S&P 500"],["nasdaq","Nasdaq 100"],["dowjones","Dow Jones"],["stoxx50","Euro Stoxx 50"],["ftse100","FTSE 100"],["dax","DAX"],["cac40","CAC 40"],["ibex35","IBEX 35"],["ftsemib","FTSE MIB"],["nikkei","Nikkei 225"],["hangseng","Hang Seng"],["shanghai","Shanghai Composite"],["sensex","BSE Sensex"],["bovespa","Bovespa"],["tsx","S&P/TSX"],["asx200","ASX 200"],["kospi","KOSPI"]])METRICS[key]=def(label,label,label,"index",["D"],"index",{globalKey:"indices."+key});
-export const OPERATIONS=["series","latest","threshold","min","max","change","rank","rankChange","explain","clarify"] as const;
+export const OPERATIONS=["series","latest","threshold","min","max","change","rank","rankChange","mean","median","volatility","range","relativeChange","thresholdCount","tradeBreakdown","tradeFlows","explain","clarify"] as const;
 export type Operation=typeof OPERATIONS[number];
 export type Plan={operation:Operation;metric:string;countries:string[];frequency:Freq;from:string;to:string;operator:">"|">="|"<"|"<=";threshold:number|null;scope:string;sort:"asc"|"desc";chart:"line"|"bar";message:string};
 export type Context={metric:string;frequency:Freq;countries:string[];period:string;lang:Lang;lastPlan?:Plan};
@@ -59,8 +60,11 @@ export function validatePlan(value:unknown):Plan|null{
  if(!OPERATIONS.includes(p.operation)||typeof p.metric!=="string"||!Array.isArray(p.countries)||p.countries.length>5||!p.countries.every(c=>typeof c==="string"&&/^[A-Z]{3}$/.test(c)))return null;
  if(!["A","Q","M","D"].includes(p.frequency)||!isPeriod(p.from)||!isPeriod(p.to)||!SCOPES.includes(p.scope)||!["asc","desc"].includes(p.sort)||!["line","bar"].includes(p.chart)||!["<","<=",">",">="].includes(p.operator)||!(p.threshold===null||typeof p.threshold==="number"&&Number.isFinite(p.threshold))||typeof p.message!=="string"||p.message.length>1000)return null;
  if(!["explain","clarify"].includes(p.operation)){
-  if(!Object.hasOwn(METRICS,p.metric)||!METRICS[p.metric].freqs.includes(p.frequency)||p.operation==="threshold"&&p.threshold===null)return null;
+  if(!Object.hasOwn(METRICS,p.metric)||!METRICS[p.metric].freqs.includes(p.frequency)||["threshold","thresholdCount"].includes(p.operation)&&p.threshold===null)return null;
   if(METRICS[p.metric].kind==="external"&&p.countries.length===0)return null;
+  if(p.operation==="tradeBreakdown"&&(!["exports","imports","tradeBoth"].includes(p.metric)&&METRICS[p.metric].kind!=="product"||p.frequency!=="A"||!p.countries.length))return null;
+  if(p.operation==="tradeFlows"&&(p.metric!=="tradeBoth"||p.frequency!=="A"||!p.countries.length))return null;
+  if(p.metric==="tradeBoth"&&!["tradeBreakdown","tradeFlows"].includes(p.operation))return null;
   if(p.from&&p.to&&p.from.slice(0,Math.min(p.from.length,p.to.length))>p.to.slice(0,Math.min(p.from.length,p.to.length)))return null;
  }
  return {operation:p.operation,metric:p.metric,countries:[...new Set(p.countries)],frequency:p.frequency,from:p.from,to:p.to,operator:p.operator,threshold:p.threshold,scope:p.scope,sort:p.sort,chart:p.chart,message:p.message};

@@ -57,7 +57,7 @@ describe("Explicit data queries and AI misclassification",()=>{
  it("keeps concepts and ambiguous multiple indicators for AI, and distinguishes external employment",()=>{
   expect(explicitDataPlan("¿Qué es el desempleo en España?",unrelated,data)).toBeNull();
   expect(explicitDataPlan("¿Por qué subió el desempleo de España en 2007?",unrelated,data)).toBeNull();
-  expect(explicitDataPlan("¿Cuál fue el promedio del desempleo en España en 2007?",unrelated,data)).toBeNull();
+  expect(explicitDataPlan("¿Cuál fue el promedio del desempleo en España en 2007?",unrelated,data)).toMatchObject({operation:"mean"});
   expect(explicitDataPlan("Compara el desempleo y la inflación de España en 2007",unrelated,data)).toBeNull();
   expect(explicitDataPlan("¿Cuál fue la tasa de empleo de España en 2025 según el Banco Mundial?",unrelated,data)).toMatchObject({metric:"employmentRate",operation:"series",frequency:"A",countries:["ESP"],from:"2025",to:"2025"});
   expect(explicitDataPlan("Desempleo en España en marzo de 2007",unrelated,data)).toMatchObject({from:"2007-03",to:"2007-03"});
