@@ -27,6 +27,7 @@ jobs:
       - run: npm run build:web
         env:
           GITHUB_PAGES: "true"
+          NEXT_PUBLIC_MACRO_AI_URL: ${{ vars.MACRO_AI_URL }}
       - run: touch apps/web/out/.nojekyll
 
       - uses: actions/upload-pages-artifact@v3
