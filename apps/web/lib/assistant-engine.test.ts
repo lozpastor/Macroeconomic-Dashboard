@@ -1,7 +1,10 @@
 import {describe,expect,it} from "vitest";
-import {directPlan,executePlan,resultCsv} from "./assistant-engine";
+import {directPlan,explicitDataPlan,recoverDataPlan,executePlan,resultCsv} from "./assistant-engine";
 import {emptyPlan,validatePlan,type Context} from "./assistant-contract";
 import type {CountryRow,Dataset} from "./dataset";
+import {readFileSync} from "node:fs";
+import {applyObservedGaps} from "./gapfill";
+import {applyOfficialBackfill,applyTradeHistory} from "./official-backfill";
 const src={name:"Eurostat",url:"https://ec.europa.eu/eurostat/"};
 const country=(iso3:string,iso2:string,name:string,series:CountryRow["series"]):CountryRow=>({iso3,iso2,name,series,continent:"Europe",region:"",center:null,currency:"EUR",trade:null});
 const es=country("ESP","ES","Spain",{unemployment:{M:{"2005-01":0,"2005-03":11,"2005-04":12}},publicDebt:{A:{"2020":120,"2022":110}}});
@@ -38,5 +41,37 @@ describe("Macro AI queries",()=>{
   expect(validatePlan(emptyPlan({metric:"unemployment",frequency:"M",from:"2025-12",to:"2025-01"}))).toBeNull();
   expect(validatePlan(emptyPlan({metric:"unemployment",frequency:"A"}))).toBeNull();
   expect(directPlan("¿Qué es la inflación?",ctx,data)).toBeNull();
+ });
+});
+
+describe("Explicit data queries and AI misclassification",()=>{
+ const question="Cuales son los valores de desempleo en España en el 2007?";
+ const unrelated:Context={metric:"gdp",frequency:"A",countries:["DEU"],period:"2025",lang:"es"};
+ it("recognises the exact reported query independently of dashboard context or AI",()=>{
+  const plan=explicitDataPlan(question,unrelated,data);
+  expect(plan).toMatchObject({operation:"series",metric:"unemployment",frequency:"M",countries:["ESP"],from:"2007",to:"2007"});
+  const wrong=emptyPlan({operation:"explain",message:""});
+  expect(recoverDataPlan(wrong,plan)).toEqual(plan);
+  expect(recoverDataPlan(emptyPlan({operation:"clarify"}),plan)).toEqual(plan);
+ });
+ it("keeps concepts and ambiguous multiple indicators for AI, and distinguishes external employment",()=>{
+  expect(explicitDataPlan("¿Qué es el desempleo en España?",unrelated,data)).toBeNull();
+  expect(explicitDataPlan("¿Por qué subió el desempleo de España en 2007?",unrelated,data)).toBeNull();
+  expect(explicitDataPlan("¿Cuál fue el promedio del desempleo en España en 2007?",unrelated,data)).toBeNull();
+  expect(explicitDataPlan("Compara el desempleo y la inflación de España en 2007",unrelated,data)).toBeNull();
+  expect(explicitDataPlan("¿Cuál fue la tasa de empleo de España en 2025 según el Banco Mundial?",unrelated,data)).toMatchObject({metric:"employmentRate",operation:"series",frequency:"A",countries:["ESP"],from:"2025",to:"2025"});
+  expect(explicitDataPlan("Desempleo en España en marzo de 2007",unrelated,data)).toMatchObject({from:"2007-03",to:"2007-03"});
+ });
+ it("returns all twelve actual monthly observations from the merged dataset for 2007",()=>{
+  const load=(file:string)=>JSON.parse(readFileSync("public/data/"+file+".json","utf8"));
+  const snapshot:Dataset=load("gdp-dataset");
+  applyObservedGaps(snapshot,load("observed-gaps"));applyOfficialBackfill(snapshot,load("official-backfill"),load("us-official"),load("weo-observed"));applyTradeHistory(snapshot,load("trade-history"));
+  const plan=explicitDataPlan(question,unrelated,snapshot)!;
+  const r=executePlan(snapshot,plan,"es");
+  expect(r.observations).toBe(12);
+  expect(r.series[0].points.map(p=>p.period)).toEqual(Array.from({length:12},(_,i)=>"2007-"+String(i+1).padStart(2,"0")));
+  const source=snapshot.countries.find(c=>c.iso3==="ESP")!.series.unemployment!.M!;
+  expect(r.series[0].points.map(p=>p.value)).toEqual(r.calendar.map(p=>source[p]));
+  console.log("Consulta exacta, España 2007:",r.series[0].points.map(p=>[p.period,p.value]));
  });
 });

@@ -13,7 +13,7 @@ The assistant supports historical series, comparisons (up to five named countrie
 
 Alternatively use Cloudflare's own Git integration with the same Worker name, root directory `apps/assistant-worker`, and deployment command `npx wrangler@4 deploy`; choose one deployment method, not both.
 
-Without an endpoint, or if the AI provider becomes unavailable, the sidebar uses a limited direct parser in the browser. No external API or generative model is invoked in this mode. If an external series cannot be returned, it reports unavailability instead of substituting a different metric.
+Explicit factual requests with a recognised metric, country and period use a deterministic query path before consulting the language model. For example, 'Cuales son los valores de desempleo en España en el 2007?' returns all monthly observations for that year, with a data table open by default when the series is compact. This path does not consume the Workers AI quota; external requests use the rate-limited `/data` endpoint with a validated plan and the same approved World Bank API. More complex questions still use the AI query planner. Without an endpoint or if AI becomes unavailable, the local parser remains usable for dashboard data. If an external series cannot be returned, it reports unavailability rather than substituting a different metric.
 
 ## Quotas, privacy and limitations
 - Cloudflare Workers AI on Free currently provides a daily allocation of 10,000 neurons; [see current pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/). The free quota is shared with other Workers AI workloads in the account. The assistant does not upgrade the subscription or use a paid API key.

@@ -1,4 +1,4 @@
-import {describe,expect,it,vi} from "vitest";
+import {describe,expect,it,vi,afterEach} from "vitest";
 import worker,{fetchExternal} from "../../assistant-worker/src/index";
 import {emptyPlan} from "./assistant-contract";
 const origin="https://lozpastor.github.io";
@@ -20,5 +20,27 @@ describe("Worker security and official sources",()=>{
   const r=await fetchExternal(emptyPlan({metric:"employmentRate",countries:["ESP"],from:"2020",to:"2021"}),f as typeof fetch);
   expect(f).toHaveBeenCalledWith(expect.stringContaining("https://api.worldbank.org/v2/country/ESP/indicator/SL.EMP.TOTL.SP.NE.ZS"),expect.anything());
   expect(r.series[0].points).toHaveLength(1);expect(r.series[0].points[0].value).toBe(0);
+ });
+});
+
+describe("Validated external data endpoint",()=>{
+ afterEach(()=>vi.unstubAllGlobals());
+ function dataRequest(plan:unknown){return new Request("https://worker.example/data",{method:"POST",headers:{Origin:origin,"Content-Type":"application/json"},body:JSON.stringify({plan})});}
+ it("rejects nonexternal and unsupported plans without using AI or fetching",async()=>{
+  const e=env();const fetcher=vi.fn();vi.stubGlobal("fetch",fetcher);
+  expect((await worker.fetch(dataRequest(emptyPlan({metric:"unemployment",frequency:"M",countries:["ESP"]})),e)).status).toBe(400);
+  expect((await worker.fetch(dataRequest(emptyPlan({metric:"evil",countries:["ESP"]})),e)).status).toBe(400);
+  expect(e.AI.run).not.toHaveBeenCalled();expect(fetcher).not.toHaveBeenCalled();
+ });
+ it("uses the official source for explicit external queries without AI inference, and preserves quota limits",async()=>{
+  const fetcher=vi.fn(async()=>new Response(JSON.stringify([{},[{countryiso3code:"ESP",date:"2023",value:50.99}]]),{status:200}));vi.stubGlobal("fetch",fetcher);
+  const e=env(),plan=emptyPlan({metric:"employmentRate",countries:["ESP"],from:"2023",to:"2023"});
+  const result=await worker.fetch(dataRequest(plan),e);
+  expect(result.status).toBe(200);expect(await result.json()).toMatchObject({plan,external:{series:[{key:"ESP",points:[{period:"2023",value:50.99}]}]}});
+  expect(e.AI.run).not.toHaveBeenCalled();expect(fetcher).toHaveBeenCalledTimes(1);
+  e.VISITOR_LIMIT.limit.mockResolvedValue({success:false});expect((await worker.fetch(dataRequest(plan),e)).status).toBe(429);expect(fetcher).toHaveBeenCalledTimes(1);
+ });
+ it("rejects an empty conceptual response instead of claiming an explanation was given",async()=>{
+  const e=env();e.AI.run.mockResolvedValue({response:emptyPlan({operation:"explain"})});expect((await worker.fetch(request(),e)).status).toBe(422);
  });
 });
