@@ -1,0 +1,13 @@
+{
+  "name": "macroeconomic-assistant",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-12-01",
+  "workers_dev": true,
+  "ai": { "binding": "AI" },
+  "vars": { "ALLOWED_ORIGIN": "https://lozpastor.github.io" },
+  "ratelimits": [
+    { "name": "VISITOR_LIMIT", "namespace_id": "48201", "simple": { "limit": 4, "period": 60 } },
+    { "name": "PUBLIC_LIMIT", "namespace_id": "48202", "simple": { "limit": 25, "period": 60 } }
+  ],
+  "observability": { "enabled": false }
+}

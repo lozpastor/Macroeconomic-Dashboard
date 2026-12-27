@@ -96,6 +96,7 @@ import { goodsTradeSource, tradeRecordAt } from "@/lib/official-backfill";
 import { tradeCategoryAt } from "@/lib/comparison-trade";
 import { Comparison } from "./comparison";
 import { SourceInfo } from "./source-info";
+import { MacroAssistant } from "./macro-assistant";
 
 const LINE_COLORS = [
   "#234c3a",
@@ -1619,6 +1620,7 @@ export function Dashboard() {
       </div>
       </>}
       <SiteFooter />
+      <MacroAssistant data={data} context={{metric:view==="trade"?(tradeCategory&&tradeFlow!=="total"?tradeCategory+"_"+tradeFlow:tradeFlow==="exports"?(tradeShare?"expShare":"exports"):tradeFlow==="imports"?(tradeShare?"impShare":"imports"):tradeShare?"tradeBalance":"balanceValue"):metric,frequency,countries:(comparisonOpen?comparisonCountries:selected).slice(0,5),period:effectivePeriod??"",lang}}/>
     </main>
   );
 }

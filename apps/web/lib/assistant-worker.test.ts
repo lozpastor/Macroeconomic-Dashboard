@@ -1,0 +1,24 @@
+import {describe,expect,it,vi} from "vitest";
+import worker,{fetchExternal} from "../../assistant-worker/src/index";
+import {emptyPlan} from "./assistant-contract";
+const origin="https://lozpastor.github.io";
+const env=()=>({ALLOWED_ORIGIN:origin,AI:{run:vi.fn(async()=>({response:emptyPlan({metric:"unemployment",frequency:"M",countries:["ESP"]})}))},VISITOR_LIMIT:{limit:vi.fn(async()=>({success:true}))},PUBLIC_LIMIT:{limit:vi.fn(async()=>({success:true}))}});
+function request(o=origin){return new Request("https://worker.example/query",{method:"POST",headers:{Origin:o,"Content-Type":"application/json"},body:JSON.stringify({question:"Desempleo de España",context:{metric:"unemployment",frequency:"M",countries:["ESP"],period:"2025-12",lang:"es"}})});}
+describe("Worker security and official sources",()=>{
+ it("rejects foreign browser origins without invoking AI",async()=>{
+  const e=env();expect((await worker.fetch(request("https://other.example"),e)).status).toBe(403);expect(e.AI.run).not.toHaveBeenCalled();
+ });
+ it("enforces rate limits before invoking AI",async()=>{
+  const e=env();e.VISITOR_LIMIT.limit.mockResolvedValue({success:false});expect((await worker.fetch(request(),e)).status).toBe(429);expect(e.AI.run).not.toHaveBeenCalled();
+ });
+ it("returns only a validated plan",async()=>{
+  const e=env();const r=await worker.fetch(request(),e);expect(r.status).toBe(200);expect(await r.json()).toMatchObject({plan:{metric:"unemployment",countries:["ESP"]}});
+  e.AI.run.mockResolvedValue({response:emptyPlan({metric:"invented"})});expect((await worker.fetch(request(),e)).status).toBe(422);
+ });
+ it("queries only the World Bank indicator and discards missing data",async()=>{
+  const f=vi.fn(async()=>new Response(JSON.stringify([{},[{countryiso3code:"ESP",date:"2020",value:0},{countryiso3code:"ESP",date:"2021",value:null},{countryiso3code:"DEU",date:"2021",value:6}]]),{status:200}));
+  const r=await fetchExternal(emptyPlan({metric:"employmentRate",countries:["ESP"],from:"2020",to:"2021"}),f as typeof fetch);
+  expect(f).toHaveBeenCalledWith(expect.stringContaining("https://api.worldbank.org/v2/country/ESP/indicator/SL.EMP.TOTL.SP.NE.ZS"),expect.anything());
+  expect(r.series[0].points).toHaveLength(1);expect(r.series[0].points[0].value).toBe(0);
+ });
+});

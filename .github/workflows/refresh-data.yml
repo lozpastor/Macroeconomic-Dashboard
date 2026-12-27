@@ -51,6 +51,7 @@ jobs:
         run: npm run build:web
         env:
           GITHUB_PAGES: "true"
+          NEXT_PUBLIC_MACRO_AI_URL: ${{ vars.MACRO_AI_URL }}
       - run: touch apps/web/out/.nojekyll
       - name: Sync static export for branch-based Pages
         run: npm run sync:pages-root
