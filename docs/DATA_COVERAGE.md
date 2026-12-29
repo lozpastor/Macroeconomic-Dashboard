@@ -1,6 +1,6 @@
 # Auditoría de cobertura oficial
 
-Actualización: 2026-12-28. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
+Actualización: 2026-12-29. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
 
 ## Indicadores
 
@@ -68,26 +68,26 @@ Tipo de cambio diario: 75/212 países disponen de una divisa cubierta; no se exi
 |---|---|---|---:|
 | Fed | 2005-01 | 2026-11 | 263 |
 | BCE | 2008-10 | 2026-12 | 219 |
-| Brent | 2021-12-28 | 2026-12-28 | 1258 |
-| WTI | 2021-12-28 | 2026-12-28 | 1257 |
-| US10Y | 2021-12-28 | 2026-12-28 | 1255 |
-| sp500 | 2021-12-28 | 2026-12-28 | 1255 |
-| nasdaq | 2021-12-28 | 2026-12-28 | 1255 |
-| dowjones | 2021-12-28 | 2026-12-28 | 1255 |
-| stoxx50 | 2021-12-28 | 2026-12-28 | 1256 |
-| ftse100 | 2021-12-29 | 2026-12-24 | 1261 |
-| dax | 2021-12-28 | 2026-12-28 | 1274 |
-| cac40 | 2021-12-28 | 2026-12-28 | 1280 |
-| ibex35 | 2021-12-28 | 2026-12-28 | 1279 |
-| ftsemib | 2021-12-28 | 2026-12-28 | 1270 |
-| nikkei | 2021-12-28 | 2026-12-25 | 1220 |
-| hangseng | 2021-12-28 | 2026-12-28 | 1229 |
-| shanghai | 2021-12-28 | 2026-12-28 | 1212 |
-| sensex | 2021-12-28 | 2026-12-28 | 1232 |
-| bovespa | 2021-12-28 | 2026-12-28 | 1247 |
+| Brent | 2021-12-29 | 2026-12-29 | 1258 |
+| WTI | 2021-12-29 | 2026-12-29 | 1257 |
+| US10Y | 2021-12-29 | 2026-12-29 | 1255 |
+| sp500 | 2021-12-29 | 2026-12-28 | 1254 |
+| nasdaq | 2021-12-29 | 2026-12-28 | 1254 |
+| dowjones | 2021-12-29 | 2026-12-28 | 1254 |
+| stoxx50 | 2021-12-29 | 2026-12-29 | 1256 |
+| ftse100 | 2021-12-29 | 2026-12-29 | 1262 |
+| dax | 2021-12-29 | 2026-12-29 | 1274 |
+| cac40 | 2021-12-29 | 2026-12-29 | 1280 |
+| ibex35 | 2021-12-29 | 2026-12-29 | 1279 |
+| ftsemib | 2021-12-29 | 2026-12-29 | 1270 |
+| nikkei | 2021-12-29 | 2026-12-29 | 1221 |
+| hangseng | 2021-12-29 | 2026-12-29 | 1229 |
+| shanghai | 2021-12-29 | 2026-12-29 | 1212 |
+| sensex | 2021-12-29 | 2026-12-29 | 1232 |
+| bovespa | 2021-12-29 | 2026-12-29 | 1247 |
 | tsx | 2021-12-29 | 2026-12-24 | 1254 |
-| asx200 | 2021-12-28 | 2026-12-24 | 1265 |
-| kospi | 2021-12-28 | 2026-12-24 | 1219 |
+| asx200 | 2021-12-29 | 2026-12-29 | 1264 |
+| kospi | 2021-12-29 | 2026-12-29 | 1220 |
 
 ## Límites restantes
 
