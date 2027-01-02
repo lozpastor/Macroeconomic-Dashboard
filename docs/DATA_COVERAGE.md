@@ -1,13 +1,13 @@
 # Auditoría de cobertura oficial
 
-Actualización: 2027-01-01. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
+Actualización: 2027-01-02. Universo: 212 países y territorios. Horizonte: 2005 hasta el último período observado por indicador. No se cuentan previsiones WEO como observaciones; los tipos diarios no se evalúan contra días festivos o fines de semana. Un hueco significa ausencia en las fuentes integradas, no prueba de que ningún instituto nacional lo publique. [CSV por país, indicador y periodos faltantes](data-coverage.csv).
 
 ## Indicadores
 
 | Indicador | Frec. | Último periodo | Países con datos | Sin datos | Completos | Huecos |
 |---|---|---|---:|---:|---:|---:|
 | PIB real | A | 2025 | 212 | 0 | 192 | 77 |
-| PIB real | Q | 2026-Q3 | 93 | 119 | 46 | 10859 |
+| PIB real | Q | 2026-Q3 | 93 | 119 | 47 | 10858 |
 | PIB per cápita | A | 2025 | 212 | 0 | 195 | 60 |
 | Producción industrial | M | 2026-11 | 107 | 105 | 1 | 32101 |
 | Ventas minoristas | M | 2026-11 | 50 | 162 | 6 | 43495 |
